@@ -82,7 +82,7 @@ Claude Code las lee por `.claude/skills`. Se invocan **antes** de tocar nada, no
 | Skill | Cuándo |
 |---|---|
 | `protocolo-features` | Comando, módulo o feature nuevo, antes de escribir código |
-| `protocolo-cambios` | Algo que ya funciona tiene que cambiar, incluidos los documentos de gobierno; con su CHG aunque sea flujo corto |
+| `protocolo-cambios` | Algo que ya funciona tiene que cambiar y el cambio cruza varias capas (backend, frontend, base de datos): ahí lleva su CHG. Documentación, renombres y cambios de una sola capa van sin CHG |
 | `test-fix` | Después de implementar, o cuando la suite falla |
 | `protocolo-cierre` | Al cerrar cualquier tramo con commits, y otra vez si después hubo más trabajo |
 | `version-bump` | Después de `protocolo-cierre`, para decidir el número de versión |

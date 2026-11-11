@@ -1,6 +1,6 @@
 ---
 name: protocolo-cambios
-description: "Protocolo para modificar features ya implementados: clasificación del cambio (corrección / ajuste / requerimiento / prioridad), flujo corto (1-2 archivos) vs. flujo completo (3+ archivos o cambio de schema), documento CHG-XXX obligatorio antes de tocar código, análisis de impacto, implementación por pasos en sesión limpia y cierre en el CHANGE_LOG. Distingue el cambio, que se archiva, de la decisión arquitectónica, que va al ADR y sobrevive. Activar cuando algo que YA funciona necesita cambiar."
+description: "Protocolo para modificar features ya implementados: clasificación del cambio (corrección / ajuste / requerimiento / prioridad), flujo corto (1-2 archivos) vs. flujo completo (3+ archivos o cambio de schema), documento CHG-XXX obligatorio antes de tocar código cuando el cambio cruza varias capas (backend, frontend, base de datos o schema) —documentación, renombres y cambios de una sola capa van sin CHG—, análisis de impacto, implementación por pasos en sesión limpia y cierre en el CHANGE_LOG. Distingue el cambio, que se archiva, de la decisión arquitectónica, que va al ADR y sobrevive. Activar cuando algo que YA funciona necesita cambiar."
 ---
 
 ## Cuándo activar
@@ -11,6 +11,22 @@ description: "Protocolo para modificar features ya implementados: clasificación
 - Cambian prioridades que afectan features existentes
 
 **NO activar para:** bugs simples (un typo, un botón roto), refactors que no cambian comportamiento, features nuevos que no tocan nada existente (eso es `protocolo-features`).
+
+### Cuándo se abre un CHG
+
+**Solo cuando el cambio cruza varias capas del proyecto:** backend y frontend,
+frontend y base de datos, o cualquier cambio de schema. Ahí el documento paga lo
+que cuesta: ordena las capas, fija el contrato entre ellas y deja el rollback.
+
+**Sin CHG:**
+- Cambios solo de documentación, incluidos los de gobierno (PRD, arquitectura, ADR, specs)
+- Renombres de repo, rama o carpeta, y cambios de configuración
+- Cambios que viven en una sola capa
+- Bugs simples y refactors sin cambio de comportamiento
+
+Esos se hacen directo, en su rama, y quedan registrados en `docs/SESSION_LOG.md`
+al cerrar. Si además deciden algo, la decisión va a `docs/ADR.md` (y a la
+definición del producto), no a un CHG.
 
 ---
 
@@ -39,7 +55,7 @@ escribir el documento, no después.
 
 ---
 
-## El documento de cambio (obligatorio antes de implementar)
+## El documento de cambio (obligatorio antes de implementar, cuando el cambio cruza capas)
 
 Crear en `docs/changes/pending/CHG-XXX_nombre.md`, copiando el molde de
 `references/documento-de-cambio.md`. Ese archivo trae las secciones, cuáles
