@@ -10,6 +10,51 @@
 
 ---
 
+## 2026-12-18 (sesión 24) — CHG-028: la selección de skills alterna casillas
+
+### Resumen
+Implementación de CHG-028, escrito el 2026-10-29 y olvidado sin agregar a git.
+Flujo completo de `protocolo-cambios`. Antes, push a `dev` del commit
+`407df0d`, que ajustó cuándo `protocolo-cambios` abre un CHG.
+
+### El push de `407df0d`
+- El `pre-push` falló porque en `node_modules` faltaba `yaml`. Lo resolvieron
+  `pnpm install --frozen-lockfile` y `pnpm run build`.
+- El detector cobró P1 por alcance excedido. No era culpa de `407df0d`: el
+  CHG-028 suelto en `pending/` fijaba el alcance, y ese commit tocaba otros
+  archivos. La lección quedó en el CHANGE_LOG.
+
+### CHG-028
+- `src/entrevista.ts`: `interpretarSeleccion` alterna sobre lo marcado.
+  `preguntar` repite una selección que recibió texto hasta Enter.
+  `preguntaDeSkills` ofrece sólo el versionador del repo. La ayuda se reescribió
+  con `ux-writer`, en impersonal.
+- Decisión abierta §12: «ninguna» desmarca y vuelve a mostrar la lista, como
+  proponía el documento.
+- Pruebas: la de selección pasa a alternar, más dos nuevas (la vuelta y el
+  versionador). Los lectores de `test/init.test.ts` contestan una vez por clave.
+- Prueba manual en una terminal simulada con `script`: «1,4» y Enter dieron lo
+  esperado, sin `changeset-review` ofrecido.
+
+### Validación
+- typecheck → PASS (`tsc` dentro de `pnpm test`)
+- lint      → no aplica
+- tests     → PASS, 157 / 157 por exit code
+- `audit:self` → 0 / 100
+- Versión: `0.8.1` → `0.8.2` (PATCH)
+
+### Pendiente para la siguiente sesión
+- [ ] Avisarle al sitio que `protocolo-cambios` cambió (commit `407df0d`).
+      Asume el capítulo «Gobierno del contexto», así que el aviso va antes de
+      que el commit llegue a `prod`.
+- [ ] Con el publish de la versión que lleve CHG-028, avisarle al sitio que la
+      pregunta de skills de la entrevista ahora alterna casillas (ADR-025,
+      Consecuencias). La documenta el sitio.
+- [ ] El hook corrió con Node 24 y el repo fija 22 en `.nvmrc`. Esta vez no
+      causó nada, pero conviene `nvm use` antes de empujar.
+
+---
+
 ## 2026-10-15 (sesión 23) — CHG-027: `protocolo-cierre` con Changesets sin entrevista, y la `0.8.1`
 
 ### Resumen

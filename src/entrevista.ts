@@ -309,10 +309,13 @@ export function preguntaDeSecuencia(producto: Producto): Pregunta {
 
 /**
  * Las skills que se pueden elegir, con las que el perfil sugiere ya marcadas.
- * Las fijas no se ofrecen: la ayuda dice que van siempre.
+ * Las fijas no se ofrecen: la ayuda dice que van siempre. De los dos
+ * versionadores se ofrece sólo el del repo: con Changesets, `changeset-review`
+ * va en lugar de `version-bump`, no junto a ella (ADR-028, CHG-028).
  */
 export function preguntaDeSkills(disponibles: string[], perfil: Perfil, changesets = false): Pregunta {
-  const opcionales = disponibles.filter((n) => !SKILLS_FIJAS.includes(n));
+  const otroVersionador = changesets ? 'version-bump' : SKILL_CHANGESETS;
+  const opcionales = disponibles.filter((n) => !SKILLS_FIJAS.includes(n) && n !== otroVersionador);
   const sugeridas = [...skillsDelPerfil(perfil, changesets), SKILL_ARRANQUE].filter((n) => opcionales.includes(n));
   return {
     clave: 'skills',
@@ -322,7 +325,7 @@ export function preguntaDeSkills(disponibles: string[], perfil: Perfil, changese
     porDefecto: sugeridas.join(','),
     ayuda:
       `Siempre van ${SKILLS_FIJAS.join(', ')}. Las marcadas las sugiere el producto.\n` +
-      '  Enter las deja; escribe los números de las que quieras, o «ninguna».',
+      '  Un número marca o desmarca su casilla; «ninguna» las desmarca todas. Enter confirma.',
   };
 }
 
@@ -395,8 +398,10 @@ export function interpretarOpcion(pregunta: Pregunta, respuesta: string): string
 
 /**
  * La respuesta a una selección: números o nombres separados por comas o
- * espacios, en cualquier orden. Vacío deja lo marcado; «ninguna» no deja nada.
- * Lo que no casa se ignora, y si no casa nada vuelve lo marcado.
+ * espacios, en cualquier orden. Cada uno **alterna** su casilla sobre lo
+ * marcado, porque la lista se dibuja como casillas y quien quiere sumar dos
+ * escribe esas dos (CHG-028). Repetido en la misma respuesta cuenta una vez. Vacío
+ * deja lo marcado; «ninguna» desmarca todo. Lo que no casa se ignora.
  */
 export function interpretarSeleccion(pregunta: Pregunta, respuesta: string): string {
   const texto = respuesta.trim().toLowerCase();
@@ -404,14 +409,19 @@ export function interpretarSeleccion(pregunta: Pregunta, respuesta: string): str
   if (texto === 'ninguna' || texto === '0') return '';
 
   const opciones = pregunta.opciones ?? [];
-  const elegidas = new Set<string>();
+  const nombradas = new Set<string>();
   for (const parte of texto.split(/[\s,]+/).filter(Boolean)) {
     const valor = interpretarOpcion({ ...pregunta, porDefecto: '' }, parte);
-    if (valor !== '') elegidas.add(valor);
+    if (valor !== '') nombradas.add(valor);
   }
-  if (elegidas.size === 0) return pregunta.porDefecto;
+  if (nombradas.size === 0) return pregunta.porDefecto;
+  const marcadas = new Set(pregunta.porDefecto.split(',').filter(Boolean));
+  for (const valor of nombradas) {
+    if (marcadas.has(valor)) marcadas.delete(valor);
+    else marcadas.add(valor);
+  }
   // En el orden de la lista, no en el que se escribió: así la respuesta se lee igual siempre.
-  return opciones.filter((o) => elegidas.has(o.valor)).map((o) => o.valor).join(',');
+  return opciones.filter((o) => marcadas.has(o.valor)).map((o) => o.valor).join(',');
 }
 
 /** Lo que queda de una respuesta cruda, según el tipo de pregunta. */
@@ -437,6 +447,22 @@ export function perfilDe(respuestas: Respuestas): Perfil {
 export type Lector = (pregunta: Pregunta) => Promise<string>;
 
 /**
+ * Una pregunta, ya interpretada. Una selección que recibió texto se vuelve a
+ * hacer con el resultado marcado, hasta que la respuesta sea Enter: así quien
+ * escribe números ve qué quedó antes de confirmarlo (CHG-028). Vive acá y no en
+ * el CLI para que la suite recorra la vuelta con un `Lector` de lista.
+ */
+async function preguntar(p: Pregunta, leer: Lector): Promise<string> {
+  if (p.tipo !== 'seleccion') return interpretarRespuesta(p, await leer(p));
+  let actual = p;
+  for (;;) {
+    const cruda = await leer(actual);
+    if (cruda.trim() === '') return actual.porDefecto;
+    actual = { ...actual, porDefecto: interpretarSeleccion(actual, cruda) };
+  }
+}
+
+/**
  * Lo que `init` todavía no tiene decidido por bandera, y por eso se pregunta.
  * Sin alcance, la entrevista no pregunta nada de esto.
  */
@@ -458,7 +484,7 @@ export async function entrevistar(escaneo: Escaneo, leer: Lector, alcance?: Alca
   const respuestas: Respuestas = {};
 
   const responder = async (p: Pregunta) => {
-    respuestas[p.clave] = interpretarRespuesta(p, await leer(p));
+    respuestas[p.clave] = await preguntar(p, leer);
   };
 
   for (const p of preguntasBase(escaneo)) await responder(p);
@@ -486,7 +512,7 @@ export async function entrevistarPara(escaneo: Escaneo, leer: Lector, claves: st
   const respuestas: Respuestas = {};
   const pedidas = clavesReducidas(claves);
   const responder = async (p: Pregunta) => {
-    respuestas[p.clave] = interpretarRespuesta(p, await leer(p));
+    respuestas[p.clave] = await preguntar(p, leer);
   };
   for (const p of preguntasBase(escaneo).filter((p) => pedidas.has(p.clave))) await responder(p);
   if (pedidas.has('secuencia')) await responder(preguntaDeSecuencia(perfilDe(respuestas).producto));

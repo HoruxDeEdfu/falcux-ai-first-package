@@ -764,3 +764,31 @@ lo declara con Changesets. Con respuestas guardadas, mandan ellas. Sale en la
 deduce del repo» miraba sólo si una skill leía respuestas, no si en ese repo le
 hacían falta. Un bloque que mezcla lo que sale del repo con lo que no se sabe
 puede escribirse igual, siempre que lo que falta se diga sin inventarlo.
+
+## CHG-028 — La selección de skills alterna casillas, y sólo ofrece el versionador del repo
+
+- **Fecha:** abierto el 2026-10-29, cerrado el 2026-12-18
+- **Tipo:** corrección, flujo completo, sin ADR propia (corrige la pregunta de ADR-025 y aplica a la oferta el punto 2 de ADR-028)
+- **Archivos:** `src/entrevista.ts`, `test/entrevista.test.ts`, `test/init.test.ts`, `CHANGELOG.md`
+
+**Resumen.** En la pregunta «¿Qué skills instalo?», números o nombres alternan
+sus casillas sobre lo marcado en vez de reemplazar la selección. Una selección
+que recibe texto se vuelve a preguntar con el resultado hasta que la respuesta
+es Enter; la vuelta vive en `entrevistar`, no en el CLI. «ninguna» desmarca todo
+y vuelve a mostrar la lista, como cualquier otra respuesta (la decisión abierta
+del documento). `preguntaDeSkills` ofrece `changeset-review` sólo con Changesets
+y `version-bump` sólo sin ellos. La ayuda pasó por `ux-writer`: impersonal, sin
+el «escribe» en segunda persona. `--skills` no cambia.
+
+**Pruebas.** La de selección pasa a alternar, con el caso real de
+atc-platform-sign-web. Dos nuevas: la segunda vuelta, con «ninguna» en medio, y
+el versionador ofrecido. Los lectores de `test/init.test.ts` contestan cada
+clave una vez y después Enter. Si no, la vuelta no termina. Suite en 157.
+Probado a mano en una terminal simulada: «1,4» marcó una, desmarcó otra,
+redibujó y Enter confirmó.
+
+**Lección.** Un CHG en `pending/` declara el alcance de cualquier commit, no
+sólo del suyo. Siete semanas sin agregar a git, el de este cambio hizo que el
+`pre-push` cobrara P1 a un commit de documentación que no tenía nada que ver.
+Un CHG que se escribe y no se implementa en la misma racha se commitea o se
+descarta, pero no se deja suelto.

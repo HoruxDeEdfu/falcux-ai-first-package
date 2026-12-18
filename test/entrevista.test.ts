@@ -222,17 +222,52 @@ test('los protocolos no se ofrecen para desmarcar; el perfil marca las demás', 
   assert.match(dibujada, /\d\) \[ \] ux-writer — /);
 });
 
-test('una selección se contesta con números o nombres, y Enter deja lo marcado', () => {
+test('una selección alterna casillas sobre lo marcado, y Enter lo deja: CHG-028', () => {
   const pregunta = preguntaDeSkills(DISPONIBLES, { producto: 'cli', repositorio: 'unico' });
   const numero = (n: string) => String((pregunta.opciones ?? []).findIndex((o) => o.valor === n) + 1);
+  assert.equal(pregunta.porDefecto, 'version-bump,test-fix,protocolo-arranque');
 
   assert.equal(interpretarSeleccion(pregunta, ''), pregunta.porDefecto);
   assert.equal(interpretarSeleccion(pregunta, 'ninguna'), '');
-  assert.equal(interpretarSeleccion(pregunta, `${numero('ux-writer')}, i18n`), 'i18n,ux-writer', 'en el orden de la lista');
-  assert.equal(interpretarSeleccion(pregunta, `test-fix ${numero('test-fix')}`), 'test-fix', 'sin repetir');
+  // Sumar dos sin marcar no borra las marcadas: el caso de atc-platform-sign-web.
+  assert.equal(
+    interpretarSeleccion(pregunta, `${numero('ux-writer')}, i18n`),
+    'i18n,protocolo-arranque,test-fix,ux-writer,version-bump',
+    'suma, en el orden de la lista',
+  );
+  assert.equal(interpretarSeleccion(pregunta, 'test-fix'), 'protocolo-arranque,version-bump', 'una marcada se desmarca');
+  assert.equal(interpretarSeleccion(pregunta, `test-fix ${numero('test-fix')}`), 'protocolo-arranque,version-bump', 'repetida cuenta una vez');
   // «ux» casa con dos: se ignora, como el número fuera de rango.
-  assert.equal(interpretarSeleccion(pregunta, 'ux 99 i18n'), 'i18n');
-  assert.equal(interpretarSeleccion(pregunta, 'qué'), pregunta.porDefecto, 'si no casa nada, vuelve lo marcado');
+  assert.equal(interpretarSeleccion(pregunta, 'ux 99 i18n'), 'i18n,protocolo-arranque,test-fix,version-bump');
+  assert.equal(interpretarSeleccion(pregunta, 'qué'), pregunta.porDefecto, 'si no casa nada, la selección no cambia');
+});
+
+test('una selección con texto se vuelve a preguntar con el resultado, hasta Enter: CHG-028', async () => {
+  const vistas: string[] = [];
+  const respuestasDeSkills = ['i18n', 'ninguna', 'test-fix', ''];
+  const respuestas = await entrevistar(escaneo(), async (p) => {
+    if (p.clave !== 'skills') return p.clave === 'producto' ? 'cli' : '';
+    vistas.push(p.porDefecto);
+    return respuestasDeSkills.shift()!;
+  }, ALCANCE);
+
+  assert.deepEqual(vistas, [
+    'version-bump,test-fix,protocolo-arranque',
+    'i18n,protocolo-arranque,test-fix,version-bump',
+    '',
+    'test-fix',
+  ], 'cada vuelta muestra lo que quedó; «ninguna» desmarca y vuelve a mostrar');
+  assert.equal(respuestas['skills'], 'test-fix');
+  assert.match(preguntaDeSkills(DISPONIBLES, perfilDe(respuestas)).ayuda ?? '', /marca o desmarca.*Enter confirma/);
+});
+
+test('se ofrece un solo versionador: changeset-review con Changesets, version-bump sin ellos: CHG-028', () => {
+  const todas = [...DISPONIBLES, 'changeset-review'];
+  const perfil = { producto: 'saas', repositorio: 'unico' } as const;
+  const ofrecidas = (changesets: boolean) => (preguntaDeSkills(todas, perfil, changesets).opciones ?? []).map((o) => o.valor);
+
+  assert.ok(ofrecidas(false).includes('version-bump') && !ofrecidas(false).includes('changeset-review'));
+  assert.ok(ofrecidas(true).includes('changeset-review') && !ofrecidas(true).includes('version-bump'));
 });
 
 test('con alcance, Enter en todo da lo mismo que el perfil daba antes', async () => {

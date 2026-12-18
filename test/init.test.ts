@@ -17,7 +17,7 @@ import {
   skillsDelPaquete,
   type Escaneo,
 } from '../src/init.js';
-import { entrevistar, entrevistarPara, SKILLS_FIJAS, type AlcanceEntrevista } from '../src/entrevista.js';
+import { entrevistar, entrevistarPara, SKILL_ARRANQUE, SKILLS_FIJAS, skillsDelPerfil, type AlcanceEntrevista } from '../src/entrevista.js';
 import { aiFirstMd, crearRepo, type Repo } from './ayuda.js';
 
 /** Lo que init deja además de AI-FIRST.md y el ADR, en el orden en que lo escribe. */
@@ -385,9 +385,23 @@ test('init no sugiere alcance.spec cuando el AI-FIRST.md existente ya lo declara
 // La entrevista
 // ---------------------------------------------------------------------------
 
+/**
+ * Un lector que contesta cada clave una vez y después con Enter: una selección
+ * se vuelve a preguntar hasta Enter (CHG-028), y un lector que repitiera la
+ * respuesta no la cerraría nunca.
+ */
+function unaVez(valores: Record<string, string>) {
+  const pendientes = { ...valores };
+  return async (p: { clave: string }) => {
+    const respuesta = pendientes[p.clave] ?? '';
+    delete pendientes[p.clave];
+    return respuesta;
+  };
+}
+
 /** Un entrevistador que contesta por clave; lo que no esté, con Enter. */
 function respondiendo(valores: Record<string, string>) {
-  return (escaneo: Escaneo) => entrevistar(escaneo, async (p) => valores[p.clave] ?? '');
+  return (escaneo: Escaneo) => entrevistar(escaneo, unaVez(valores));
 }
 
 test('con entrevista, init escribe el perfil, instala lo que el perfil pide y adapta cada skill: criterio 1', () =>
@@ -536,7 +550,7 @@ test('la entrevista es idempotente: mismas respuestas, ningún cambio: criterio 
 /** Como `respondiendo`, pero pasa el alcance que init calcula, igual que el CLI. */
 function respondiendoConAlcance(valores: Record<string, string>) {
   return (escaneo: Escaneo, _documentado: string[], alcance: AlcanceEntrevista) =>
-    entrevistar(escaneo, async (p) => valores[p.clave] ?? '', alcance);
+    entrevistar(escaneo, unaVez(valores), alcance);
 }
 
 const instaladas = (raiz: string) => skillsDelPaquete(join(raiz, '.agents/skills'));
@@ -544,13 +558,16 @@ const instaladas = (raiz: string) => skillsDelPaquete(join(raiz, '.agents/skills
 test('lo elegido en la entrevista es lo que se instala: los protocolos siempre, el hook y el CI si se quieren', () =>
   conRepo(async (repo) => {
     repo.commit('inicio');
+    // El caso de atc-platform-sign-web: saas, sin Changesets, «i18n» para sumarla (CHG-028).
     await iniciar({
       raiz: repo.raiz,
       hoy: '2026-09-30',
       entrevistar: respondiendoConAlcance({ producto: 'saas', skills: 'i18n', hook: 'no', ci: 'no' }),
     });
 
-    assert.deepEqual(instaladas(repo.raiz), [...SKILLS_FIJAS, 'i18n'].sort(), 'ni lo que el perfil sugería ni las base');
+    const sugeridas = [...skillsDelPerfil({ producto: 'saas', repositorio: 'unico' }), SKILL_ARRANQUE];
+    assert.deepEqual(instaladas(repo.raiz), [...new Set([...SKILLS_FIJAS, ...sugeridas, 'i18n'])].sort(), 'lo sugerido más la sumada');
+    assert.ok(!instaladas(repo.raiz).includes('changeset-review'), 'sin Changesets no se ofrece');
     for (const ruta of PUNTO_DE_CONTROL.filter((r) => r !== 'core.hooksPath')) {
       assert.ok(!existsSync(join(repo.raiz, ruta)), `${ruta} no se escribe`);
     }

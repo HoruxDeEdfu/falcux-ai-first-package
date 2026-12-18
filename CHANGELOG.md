@@ -12,6 +12,20 @@ que es el último momento en que el texto alcanza a viajar en el tarball. Si el
 publish se retrasa a otro día, la fecha se corrige al publicar. Una versión
 etiquetada que nunca llegó al registro se marca «sin publicar».
 
+## [0.8.2] — 2026-12-18
+
+### Corregido
+
+- **En la pregunta de skills de la entrevista, escribir números marca o
+  desmarca esas casillas sin tocar las demás.** Antes, la selección entera se
+  reemplazaba: quien escribía «1,2» para sumar dos skills perdía todas las que
+  venían marcadas. Ahora, después de cada respuesta la lista se vuelve a mostrar
+  con lo que quedó, y Enter la confirma. Si escribías la lista completa de lo que
+  querías, ahora cada número alterna su casilla. `--skills` no cambia: sigue
+  siendo la lista exacta.
+- **La entrevista ofrece un solo versionador.** `changeset-review` aparece sólo
+  si el repo versiona con Changesets, y `version-bump` sólo si no.
+
 ## [0.8.1] — 2026-10-15
 
 ### Corregido
