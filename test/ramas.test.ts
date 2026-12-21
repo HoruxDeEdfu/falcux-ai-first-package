@@ -317,3 +317,10 @@ test('el comando reporta en texto y en JSON, y rechaza banderas que no son suyas
     assert.match(ambas.stderr, /se contradicen/);
   });
 });
+
+test('la línea de sincronía concuerda en número: «le falta 1 commit… tráelo»', () => {
+  const par = { abajo: 'qa', arriba: 'prod', porPromover: 0 };
+  assert.equal(lineaDeSincronia({ ...par, faltan: 1 }), '⚠ a qa le falta 1 commit de prod: tráelo a qa con un merge de prod');
+  assert.equal(lineaDeSincronia({ ...par, faltan: 3 }), '⚠ a qa le faltan 3 commits de prod: tráelos a qa con un merge de prod');
+  assert.equal(lineaDeSincronia({ abajo: 'dev', arriba: 'qa', faltan: 0, porPromover: 1 }), '· dev tiene 1 commit por promover a qa');
+});

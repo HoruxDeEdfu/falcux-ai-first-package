@@ -285,7 +285,10 @@ function plural(n: number, uno: string, varios: string): string {
 export function lineaDeSincronia(par: Par): string {
   if (par.ausente) return `? ${par.ausente} no existe; ${par.abajo} y ${par.arriba} no se comparan`;
   if (par.faltan > 0) {
-    return `⚠ a ${par.abajo} le faltan ${plural(par.faltan, 'commit', 'commits')} de ${par.arriba}: tráelos a ${par.abajo} con un merge de ${par.arriba}`;
+    // El verbo y el pronombre concuerdan con el número, no sólo el sustantivo:
+    // con un hotfix suelto en prod, el caso más común, es «le falta 1 commit».
+    const [falta, traer] = par.faltan === 1 ? ['falta', 'tráelo'] : ['faltan', 'tráelos'];
+    return `⚠ a ${par.abajo} le ${falta} ${plural(par.faltan, 'commit', 'commits')} de ${par.arriba}: ${traer} a ${par.abajo} con un merge de ${par.arriba}`;
   }
   if (par.porPromover > 0) return `· ${par.abajo} tiene ${plural(par.porPromover, 'commit', 'commits')} por promover a ${par.arriba}`;
   return `✓ ${par.abajo} y ${par.arriba} alineadas`;

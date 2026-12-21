@@ -12,6 +12,14 @@ que es el último momento en que el texto alcanza a viajar en el tarball. Si el
 publish se retrasa a otro día, la fecha se corrige al publicar. Una versión
 etiquetada que nunca llegó al registro se marca «sin publicar».
 
+## [0.9.1] — 2026-12-21
+
+### Corregido
+
+- **`ai-first ramas` concuerda en número al reportar un desfase.** Con un solo
+  commit decía «a qa le faltan 1 commit de prod: tráelos…»; ahora dice «le falta
+  1 commit… tráelo». Es el caso más común: un hotfix suelto en `prod`.
+
 ## [0.9.0] — 2026-12-21
 
 ### Agregado

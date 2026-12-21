@@ -10,6 +10,47 @@
 
 ---
 
+## 2026-12-21 (sesión 26) — La `0.9.0` en npm, el aviso al sitio y el plural de la sincronía
+
+### Resumen
+Tras la sesión 25, Charlie pidió el bump y la promoción. Salió la `0.9.0`, y la
+sesión del sitio encontró un error de concordancia en el reporte.
+
+### Publicación
+- `0.8.2` → `0.9.0` (MINOR). La `0.8.2` nunca se publicó: su entrada del
+  CHANGELOG queda «sin publicar» y la `0.9.0` la incluye entera.
+- Antes de avanzar `prod`, el aviso a la sesión `ai-first-sitio` con los cuatro
+  puntos: `protocolo-cierre`, `protocolo-cambios` (pendiente de la sesión 24), el
+  comando y la selección que alterna. Así se cierran los avisos pendientes de
+  las sesiones 24 y 25.
+- `prod` avanzó a `7783907` con `--ff-only`. El flujo publicó con provenance;
+  npm tardó unos dos minutos en servirla. `ai-first ramas` pasó de «dev tiene 2
+  commits por promover a prod» a «dev y prod alineadas».
+
+### Lo que devolvió el sitio
+- Documentó la `0.9.0` en su `dev` y dejó el commit pendiente de Charlie.
+  «Gobierno del contexto» no cambia.
+- **Error de plural en `lineaDeSincronia`:** con un commit de desfase decía «le
+  faltan 1 commit… tráelos». Corregido, con su prueba. Es de una sola capa, así
+  que va sin CHG.
+- **La spec contaba tres líneas en el Paso 7** y son dos: la de la integración
+  va en la Fase D. Corregida la spec, y esta misma entrada en la sesión 25.
+- El tag `v0.9.0` no existe en `origin`. Lo pone Charlie.
+
+### Validación
+- typecheck → PASS (`tsc` dentro de `pnpm test`)
+- lint      → no aplica
+- tests     → PASS, 178 / 178 por exit code
+- `audit:self` → 0 / 100
+- Versión: `0.9.0` → `0.9.1` (PATCH), por pedido de Charlie
+
+### Pendiente para la siguiente sesión
+- [ ] Charlie: `git tag v0.9.0 7783907 && git push origin v0.9.0`.
+- [ ] Charlie: `git tag v0.9.1 && git push origin v0.9.1` sobre el commit de
+      la `0.9.1`, que salió el mismo día con el arreglo del plural (PATCH).
+
+---
+
 ## 2026-12-21 (sesión 25) — `ai-first ramas`: limpiar, integrar y vigilar las ramas desde el cierre
 
 ### Resumen
@@ -38,8 +79,9 @@ Compliance, y que las ramas de promoción queden sincronizadas al publicar.
 - `init`: detecta las ramas de `origin` sin `fetch`, pregunta al final de la
   entrevista, escribe `ramas.promocion` o la deja comentada, y la sugiere sobre
   un `AI-FIRST.md` existente.
-- `skills/protocolo-cierre/SKILL.md`: Paso 0, Fase D, tres líneas del reporte y
-  tres prohibiciones, condicionados a `ramas`.
+- `skills/protocolo-cierre/SKILL.md`: Paso 0, Fase D, dos líneas del reporte
+  (la de la integración va en la tabla de la Fase D) y tres prohibiciones,
+  condicionados a `ramas`.
 - Este repo declara `ramas: { promocion: [dev, prod] }`. AGENTS.md y README
   pasan a cuatro comandos; la regla de red de AGENTS.md nombra la excepción.
 

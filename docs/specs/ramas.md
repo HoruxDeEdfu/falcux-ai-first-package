@@ -119,10 +119,11 @@ nada. También decidido el 2026-12-21.
      `ai-first ramas --integrar <rama>`. Con un no, la rama queda viva y el
      barrido del siguiente cierre la recoge cuando entre. Un conflicto no lo
      resuelve la AI: avisa.
-   - **El Paso 7 gana tres líneas:** `✓ Ramas: borradas [lista] | sin ramas
-     para limpiar`, `✓ Sincronía: dev, qa y prod alineadas | a qa le faltan N
-     commits de prod` y `✓ Integrada: <rama> → dev, borrada | <rama> sigue
-     viva`.
+   - **El Paso 7 gana dos líneas:** `✓ Ramas: borradas [lista] | sin ramas
+     para limpiar` y `✓ Sincronía: dev, qa y prod alineadas | a qa le faltan N
+     commits de prod`. La de la integración, `✓ Integrada: <rama> → dev,
+     borrada | <rama> sigue viva`, va en la tabla de la Fase D, que corre
+     después del reporte.
    - **La tabla de fases** del Propósito pasa de tres a cuatro: la Fase D la
      hace la AI con el sí del humano.
 
@@ -232,7 +233,7 @@ Sobre un repo desechable con un remoto `--bare`, ramas `dev`, `qa` y `prod`, y
    queda en `ramas.promocion`. «ninguna» no escribe la clave.
 10. `init` sobre un `AI-FIRST.md` que ya existe y no declara `ramas`: no lo
     escribe y reporta la sugerencia.
-11. `protocolo-cierre` trae el Paso 0, la Fase D y las tres líneas del reporte,
+11. `protocolo-cierre` trae el Paso 0, la Fase D y las dos líneas del reporte,
     condicionados a `ramas`.
 12. Este repo declara `ramas` y `ai-first ramas` corre acá.
 13. `pnpm test` en verde por su exit code, `audit:self` en 0 / 100.
@@ -301,6 +302,9 @@ terminal, como `audit.ts`.
   sitio.
 - **Las bases salen de `origin`, no de las ramas locales**: lo que sólo está en
   un `dev` local todavía no entró para nadie más. Sin remoto, son las locales.
+- **La línea de sincronía concuerda en número** (0.9.1): con un commit de
+  desfase decía «le faltan 1 commit… tráelos». Lo encontró la sesión del sitio
+  al reproducir un hotfix suelto en `prod`, que es el caso más común.
 - **`--integrar` avanza la rama de integración** hasta `origin/<rama>` con
   `merge --ff-only` en vez de `pull`: el `fetch` ya se hizo, y así no depende de
   que la rama local tenga upstream configurado.
