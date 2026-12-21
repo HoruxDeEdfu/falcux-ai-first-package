@@ -10,6 +10,62 @@
 
 ---
 
+## 2026-12-21 (sesión 25) — `ai-first ramas`: limpiar, integrar y vigilar las ramas desde el cierre
+
+### Resumen
+Feature nueva por `protocolo-features`, con spec en `docs/specs/ramas.md` y
+ADR-029. Charlie pidió que el cierre de sesión borre las ramas de trabajo ya
+integradas, como ya lo hacían el sistema de diseño Currulao y el CRM de
+Compliance, y que las ramas de promoción queden sincronizadas al publicar.
+
+### La decisión
+- Se compararon los cierres de Currulao (barrido más integración con sí
+  explícito) y Compliance (sólo barrido). Sus scripts ya diferían: por eso es un
+  comando del paquete y no una plantilla que `init` congelaría (ADR-003).
+- Charlie decidió: comando, pasos en el **cuerpo** de `protocolo-cierre` y
+  sincronía sólo reportada. Validó la spec con las dos recomendaciones
+  abiertas: `--integrar` es del comando, y sin banderas sólo se reporta.
+
+### Implementación
+- `src/ai-first-md.ts`: la clave `ramas` (`promocion`, `protegidas`), validada.
+  `docs/SPEC-PAQUETE.md` §5 la documenta.
+- `src/git.ts`: las preguntas y acciones de ramas, en su propia sección.
+- `src/glob.ts`: `coincideNombre`, porque `coincide` habría protegido
+  `feature/v2` con `v*`.
+- `src/ramas.ts`, nuevo: reglas de borrado portadas del script de Currulao,
+  `--integrar` y la sincronía. `src/cli.ts`: el comando `ramas`, su ayuda y sus
+  códigos de salida.
+- `init`: detecta las ramas de `origin` sin `fetch`, pregunta al final de la
+  entrevista, escribe `ramas.promocion` o la deja comentada, y la sugiere sobre
+  un `AI-FIRST.md` existente.
+- `skills/protocolo-cierre/SKILL.md`: Paso 0, Fase D, tres líneas del reporte y
+  tres prohibiciones, condicionados a `ramas`.
+- Este repo declara `ramas: { promocion: [dev, prod] }`. AGENTS.md y README
+  pasan a cuatro comandos; la regla de red de AGENTS.md nombra la excepción.
+
+### Validación
+- typecheck → PASS (`tsc` dentro de `pnpm test`)
+- lint      → no aplica
+- tests     → PASS, 177 / 177 por exit code (20 nuevas; `test-fix` en una ronda)
+- `audit:self` → 0 / 100
+- `ai-first ramas --limpiar` sobre este repo, en el Paso 0 de este mismo
+  cierre: sin ramas para limpiar; «dev tiene 2 commits por promover a prod»,
+  que coincide con `git log origin/prod..origin/dev`.
+
+### Pendiente para la siguiente sesión
+- [ ] Avisar al sitio, con el publish de la versión que lleve esto: cambió el
+      cuerpo de `protocolo-cierre` (capítulo «Gobierno del contexto»: Paso 0 y
+      Fase D) y hay un comando nuevo, `ai-first ramas`, que documentar. Se suma
+      a los dos avisos pendientes de la sesión 24.
+- [ ] Currulao y Compliance pueden pasar de su script a `ai-first ramas`
+      declarando `ramas` en su AI-FIRST.md (Compliance necesita
+      `protegidas: ["dev-sprint-*"]`). Lo decide cada repo; no es de acá.
+- [ ] Fuera de alcance, por si hace falta: la línea «Branch por cambio» de
+      `protocolo-cambios` podría decir que la rama sale de la primera de
+      `ramas.promocion`. Es otra skill del capítulo del sitio.
+
+---
+
 ## 2026-12-18 (sesión 24) — CHG-028: la selección de skills alterna casillas
 
 ### Resumen

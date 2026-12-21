@@ -1378,3 +1378,20 @@ changeset de la sesión.
 Aparte, y sin resolver: la regla «NO desincronizar versiones» de
 `version-bump` también falla en un monorepo con versiones independientes que
 no usa Changesets.
+
+### `ai-first ramas`: el cierre limpia e integra las ramas de trabajo (2026-12-21, ADR-029)
+
+**Implementado en la sesión 25**, con spec en `docs/specs/ramas.md`. El cuarto
+comando: sin banderas reporta qué ramas de trabajo ya entraron y si las de
+promoción están sincronizadas; `--limpiar` borra en local y en `origin` las que
+entraron; `--integrar <rama>` la mete con `merge --no-ff` en la primera rama de
+promoción, empuja y la borra. Lee la clave `ramas` de `AI-FIRST.md`, que la
+entrevista de `init` ahora pregunta. La sincronía se reporta y nunca se corrige.
+
+Cambió el **cuerpo** de `protocolo-cierre` (Paso 0 y Fase D), por decisión de
+Charlie: hay que avisar al sitio para revisar el capítulo «Gobierno del
+contexto» y documentar el comando. El aviso va con el publish de la versión que
+lo lleve, junto con los dos de la sesión 24, que siguen pendientes.
+
+Nació de los cierres de Currulao y de Compliance, que lo hacían con un script
+cada uno. Pasar al comando lo decide cada repo.

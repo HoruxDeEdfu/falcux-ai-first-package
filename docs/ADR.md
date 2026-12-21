@@ -1281,3 +1281,56 @@ esto.
 repo; hasta ahora sólo dependía del perfil y de las banderas. El paquete pasa de
 11 a 12 skills, y ese número lo repite el sitio: hay que avisarle con el
 publish.
+
+## ADR-029 — Las ramas de trabajo las limpia e integra un comando, `ai-first ramas`, que el cierre de sesión invoca
+
+- **Fecha:** 2026-12-21
+- **Estado:** aceptada. Extiende ADR-026 (lo que `init` guarda en `AI-FIRST.md`)
+  y toca el cuerpo de `protocolo-cierre`, que asume el capítulo «Gobierno del
+  contexto». Spec en `docs/specs/ramas.md`.
+
+**Contexto.** `protocolo-cambios` abre una rama por cambio y ninguna skill la
+integra ni la borra. Dos repos de Charlie lo resolvieron en su cierre de sesión
+con un script propio: el sistema de diseño Currulao, que barre las ramas ya
+integradas e integra la de la sesión con un sí explícito, y el CRM de
+Compliance, que sólo barre. Los dos scripts nacieron iguales y en menos de dos
+meses ya diferían en las ramas protegidas y en las bases. Charlie pidió además
+que, cuando un lote llega a producción, las ramas de promoción queden
+sincronizadas.
+
+**Decisión.**
+
+1. Es un comando del paquete, `ai-first ramas`, y no un script que `init`
+   escriba. Sin banderas sólo reporta; `--limpiar` borra en local y en
+   `origin` las ramas cuya punta ya está en una base; `--integrar <rama>` la
+   integra con `merge --no-ff` en la primera rama de promoción, la empuja y la
+   borra, y ante un conflicto aborta sin empujar nada.
+2. Las ramas se declaran en `AI-FIRST.md`, clave `ramas`: `promocion`, en
+   orden, y `protegidas`, con patrones. Sin la clave, el comando sale con 2 y
+   el cierre salta sus pasos. La entrevista la pregunta, con un valor por
+   defecto deducido de las ramas de `origin` que el repo ya conoce, sin `fetch`.
+3. La sincronía de las ramas de promoción se reporta y no se corrige: avanzar
+   `qa` o `prod` es una decisión humana y despliega.
+4. Los dos pasos van en el **cuerpo** de `protocolo-cierre`, condicionados a
+   `ramas`: el barrido antes del Paso 1 y una Fase D, después del commit, que
+   integra con un sí explícito.
+5. El comando usa la red de git contra el remoto del propio repo: `fetch`,
+   `push` y `push --delete`. La regla de AGENTS.md, «sin red», sigue valiendo
+   para el detector y para `init`, que no cambian. No hay API, ni modelo, ni
+   servidor del paquete.
+
+**Alternativas.** *Un script en la carpeta de plantillas, que `init` escriba*:
+`init` nunca sobreescribe (ADR-003), así que cada adoptante se quedaría con la
+versión del día en que corrió `init`, sin arreglos; es lo que ya pasó entre
+Currulao y Compliance. *Los pasos en el bloque de adaptación*, como ADR-028:
+no tocaba el capítulo del sitio, pero lo descartó Charlie, porque integrar y
+limpiar es parte del protocolo y no un detalle de un repo. *Borrar por defecto,
+como el script de Currulao*: en un comando publicado, mirar no debería tener
+efectos. *Sincronizar las ramas de promoción*: empujaría a ramas que
+despliegan. *Dejar la integración como cinco comandos de git en la prosa de la
+skill*: el agente los varía, y no hay prueba que los vigile.
+
+**Consecuencias.** El paquete pasa de tres comandos a cuatro. Una rama que entró
+por un PR con squash no se reconoce como integrada y queda viva: falla del lado
+seguro. El sitio tiene que revisar su capítulo «Gobierno del contexto» por el
+cambio en `protocolo-cierre`, y documentar el comando.

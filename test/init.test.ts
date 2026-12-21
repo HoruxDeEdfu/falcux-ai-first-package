@@ -970,3 +970,64 @@ test('con Changesets y sin entrevista, protocolo-cierre recibe su bloque igual: 
       otro.limpiar();
     }
   }));
+
+/** Ramas que el repo «conoce» de origin, sin remoto: es lo único que lee la detección. */
+function conocerDeOrigin(repo: Repo, ...ramas: string[]) {
+  for (const r of ramas) repo.git('update-ref', `refs/remotes/origin/${r}`, 'HEAD');
+}
+
+test('la entrevista propone las ramas que el repo conoce de origin, en orden, y la respuesta va a ramas.promocion: criterio 9', () =>
+  conRepo(async (repo) => {
+    repo.commit('inicio');
+    conocerDeOrigin(repo, 'main', 'qa', 'develop', 'feature/x');
+
+    let propuesta = '';
+    await iniciar({
+      raiz: repo.raiz,
+      hoy: '2026-12-21',
+      entrevistar: (escaneo) =>
+        entrevistar(escaneo, async (p) => {
+          if (p.clave === 'ramas') propuesta = p.porDefecto;
+          return '';
+        }),
+    });
+
+    assert.equal(propuesta, 'develop, qa, main');
+    const contrato = interpretar(readFileSync(join(repo.raiz, 'AI-FIRST.md'), 'utf8'));
+    assert.deepEqual(contrato.ramas, { promocion: ['develop', 'qa', 'main'], protegidas: [] });
+  }));
+
+test('«ninguna» deja el contrato sin ramas, y sin entrevista quedan comentadas con las detectadas: criterio 9', () =>
+  conRepo(async (repo) => {
+    repo.commit('inicio');
+    conocerDeOrigin(repo, 'dev', 'prod');
+
+    await iniciar({ raiz: repo.raiz, hoy: '2026-12-21', entrevistar: respondiendo({ producto: 'cli', ramas: 'ninguna' }) });
+    assert.equal(interpretar(readFileSync(join(repo.raiz, 'AI-FIRST.md'), 'utf8')).ramas, undefined);
+
+    rmSync(join(repo.raiz, 'AI-FIRST.md'));
+    await iniciar({ raiz: repo.raiz, hoy: '2026-12-21' });
+    const texto = readFileSync(join(repo.raiz, 'AI-FIRST.md'), 'utf8');
+    assert.equal(interpretar(texto).ramas, undefined, 'sin entrevista no se declara nada');
+    assert.match(texto, /^# ramas:\n# {3}promocion: \[dev, prod\]$/m);
+  }));
+
+test('sobre un AI-FIRST.md que ya existe, las ramas se sugieren y no se escriben: criterio 10', () =>
+  conRepo(async (repo) => {
+    repo.escribir('AI-FIRST.md', aiFirstMd());
+    repo.commit('inicio');
+    conocerDeOrigin(repo, 'dev', 'qa', 'prod');
+    const antes = readFileSync(join(repo.raiz, 'AI-FIRST.md'), 'utf8');
+
+    const { items } = await iniciar({ raiz: repo.raiz, hoy: '2026-12-21' });
+
+    assert.equal(readFileSync(join(repo.raiz, 'AI-FIRST.md'), 'utf8'), antes);
+    const sugerencia = items.find((i) => i.ruta === 'AI-FIRST.md (ramas)');
+    assert.equal(sugerencia?.estado, 'sugerido');
+    assert.match(sugerencia?.razon ?? '', /ramas: \{ promocion: \[dev, qa, prod\] \}/);
+
+    // Si ya las declara, no se sugiere nada.
+    repo.escribir('AI-FIRST.md', aiFirstMd('ramas:\n  promocion: [dev, prod]'));
+    const segunda = await iniciar({ raiz: repo.raiz, hoy: '2026-12-21' });
+    assert.equal(segunda.items.find((i) => i.ruta === 'AI-FIRST.md (ramas)'), undefined);
+  }));

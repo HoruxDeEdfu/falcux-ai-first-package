@@ -147,3 +147,18 @@ test('una respuesta guardada que no es cadena es error de formato', () => {
   assert.throws(() => interpretar(aiFirstMd('adaptacion:\n  agentes: false')), ErrorAiFirst);
   assert.throws(() => interpretar(aiFirstMd('adaptacion: contrato-cli')), ErrorAiFirst);
 });
+
+test('ramas: promocion en orden y protegidas opcional; sin la clave no hay ramas', () => {
+  const c = interpretar(aiFirstMd('ramas:\n  promocion: [dev, qa, prod]\n  protegidas: ["dev-sprint-*"]'));
+  assert.deepEqual(c.ramas, { promocion: ['dev', 'qa', 'prod'], protegidas: ['dev-sprint-*'] });
+  assert.deepEqual(interpretar(aiFirstMd('ramas:\n  promocion: [main]')).ramas, { promocion: ['main'], protegidas: [] });
+  assert.equal(interpretar(aiFirstMd()).ramas, undefined);
+});
+
+test('ramas: una promocion vacía, repetida o que no es lista es error de formato, no un valor por defecto', () => {
+  assert.throws(() => interpretar(aiFirstMd('ramas:\n  promocion: []')), ErrorAiFirst);
+  assert.throws(() => interpretar(aiFirstMd('ramas:\n  protegidas: [v*]')), /al menos una rama/);
+  assert.throws(() => interpretar(aiFirstMd('ramas:\n  promocion: [dev, dev]')), /repite/);
+  assert.throws(() => interpretar(aiFirstMd('ramas:\n  promocion: dev')), /lista de cadenas/);
+  assert.throws(() => interpretar(aiFirstMd('ramas: [dev, prod]')), /debe ser un mapa/);
+});

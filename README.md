@@ -21,6 +21,7 @@ escribir hasta un repo gobernado que se audita solo.
 | Detector de entropía (`ai-first audit`) | `src/` | publicado |
 | `ai-first init`: escribe `AI-FIRST.md` y el ADR, instala las skills, crea `docs/` y mantiene su bloque en `AGENTS.md` | `src/init.ts` | publicado |
 | La entrevista de `init`: adapta cada skill instalada a tu proyecto | `src/entrevista.ts` | publicada desde la 0.4.0 |
+| `ai-first ramas`: borra las ramas de trabajo que ya entraron, integra la de la sesión y reporta si las de promoción están sincronizadas | `src/ramas.ts` | en `dev`, sin publicar |
 | `sync`, `adr`, `handoff` | — | mapeados en la especificación, sin escribir |
 
 Las skills viven acá y sólo acá desde el 2026-09-17; el sitio enlaza a las
@@ -111,6 +112,18 @@ ai-first init --skills todas        # las doce, sin preguntar cuáles
 ai-first init --enlazar             # enlaces simbólicos en vez de copias
 ai-first init --skills i18n         # agrega una skill a un repo ya configurado, adaptada
 ai-first skill test-fix             # sólo la skill, sin la metodología ni git
+```
+
+`ai-first ramas` lee la clave `ramas` de `AI-FIRST.md` —`promocion`, el camino
+hasta producción en orden, y `protegidas`— y lo usa `protocolo-cierre`. Sin
+banderas sólo reporta. Una rama se borra sólo si su punta ya está en una de esas
+ramas en `origin`; una que entró por un PR con squash queda viva. La sincronía
+se reporta y nunca se corrige: avanzar `qa` o `prod` lo decide una persona.
+
+```bash
+ai-first ramas                      # qué ya entró y si las de promoción están alineadas
+ai-first ramas --limpiar            # borra en local y en origin lo que ya entró
+ai-first ramas --integrar <rama>    # merge --no-ff en la primera de promocion, push y borrado
 ```
 
 Qué cambió en cada versión: [`CHANGELOG.md`](CHANGELOG.md).

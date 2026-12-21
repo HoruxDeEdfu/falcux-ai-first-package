@@ -25,10 +25,10 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NOMBRE_ARCHIVO, interpretar, ErrorAiFirst, type AiFirst, type Perfil } from './ai-first-md.js';
 import { parse as parseYaml } from 'yaml';
-import { esRepoGit, fijarHooksPath, hooksPathConfigurado, inicializarRepo, listarArchivos, ultimoTag } from './git.js';
+import { esRepoGit, fijarHooksPath, hooksPathConfigurado, inicializarRepo, listarArchivos, ramasRemotasConocidas, ultimoTag } from './git.js';
 import { coincide } from './glob.js';
 import { bloqueDeSkill, clavesQueLeen, CLAVES_GUARDADAS, ENCABEZADO_ADAPTACION, seDeduceDelRepo, skillsAdaptables } from './adaptacion.js';
-import { conVersionador, perfilDe, skillsDelPerfil, SKILL_ARRANQUE, SKILLS_FIJAS, type AlcanceEntrevista, type Respuestas } from './entrevista.js';
+import { conVersionador, perfilDe, ramasDeRespuesta, skillsDelPerfil, SKILL_ARRANQUE, SKILLS_FIJAS, type AlcanceEntrevista, type Respuestas } from './entrevista.js';
 
 export interface Sugerencia {
   ruta: string;
@@ -53,6 +53,11 @@ export interface Escaneo {
   componentesDir?: string;
   /** Si el repo versiona con Changesets, lo que se deduce para `changeset-review` (ADR-028). */
   changesets?: Changesets;
+  /**
+   * Las ramas de promoción que el repo ya conoce de `origin`, en orden. Lo
+   * propone la entrevista para `ramas.promocion` (ADR-029). Sin `fetch`.
+   */
+  ramas?: string[];
 }
 
 export interface Changesets {
@@ -260,7 +265,25 @@ export function escanear(raiz: string, lista: string[] = listarArchivos(raiz)): 
   if (componentesDir) salida.componentesDir = componentesDir;
   const changesets = detectarChangesets(raiz, lista);
   if (changesets) salida.changesets = changesets;
+  const ramas = ordenarRamas(ramasRemotasConocidas(raiz));
+  if (ramas.length > 0) salida.ramas = ramas;
   return salida;
+}
+
+/**
+ * Los nombres de rama que se reconocen como de promoción, por etapa: dónde se
+ * integra, dónde se prueba y lo que se publica. De cada etapa entra la primera
+ * que exista. Se lee de las ramas de `origin`, no de las locales: una rama de
+ * promoción que sólo existe en una máquina no promueve nada.
+ */
+const ETAPAS_DE_RAMAS = [
+  ['dev', 'develop', 'development'],
+  ['qa', 'staging', 'stage', 'test'],
+  ['prod', 'production', 'main', 'master'],
+];
+
+export function ordenarRamas(conocidas: string[]): string[] {
+  return ETAPAS_DE_RAMAS.map((etapa) => etapa.find((n) => conocidas.includes(n))).filter((n): n is string => n !== undefined);
 }
 
 // YAML acepta cadenas con comillas dobles al estilo JSON. Se citan todas para
@@ -277,6 +300,8 @@ export interface ExtraAiFirst {
   perfil?: Perfil;
   /** Las respuestas que se guardan para adaptar después (ADR-026). Ausente o vacío, no se escribe. */
   adaptacion?: Record<string, string>;
+  /** Las ramas de promoción que respondió la entrevista. Ausente, la clave queda comentada. */
+  ramas?: string[];
 }
 
 export function generarAiFirst(e: Escaneo, hoy: string, extra: ExtraAiFirst = {}): string {
@@ -309,6 +334,19 @@ export function generarAiFirst(e: Escaneo, hoy: string, extra: ExtraAiFirst = {}
   l.push('# El comando que decide si el proyecto está sano. Lo corre el humano, no el');
   l.push('# detector: audit mide documentación, no compila nada.');
   l.push(e.verificacion ? `verificacion: ${q(e.verificacion)}` : '# verificacion: pnpm build && pnpm test');
+  l.push('');
+  l.push('# El camino del trabajo hasta producción, en orden: cada cambio se integra en la');
+  l.push('# primera. Lo lee `ai-first ramas`, que el cierre de sesión usa para borrar las');
+  l.push('# ramas que ya entraron. protegidas: patrones de ramas que tampoco se borran.');
+  if (extra.ramas && extra.ramas.length > 0) {
+    l.push('ramas:');
+    l.push(`  promocion: [${extra.ramas.map(q).join(', ')}]`);
+    l.push('#   protegidas: ["v*"]');
+  } else {
+    l.push('# ramas:');
+    l.push(`#   promocion: [${(e.ramas && e.ramas.length > 0 ? e.ramas : ['dev', 'qa', 'prod']).join(', ')}]`);
+    l.push('#   protegidas: ["v*"]');
+  }
   l.push('');
   l.push('# Rutas que el agente no modifica sin aprobación explícita. El criterio es el');
   l.push('# costo de revertir un error ahí, no la importancia del archivo. Pocas, o se');
@@ -857,11 +895,15 @@ export async function iniciar(opciones: OpcionesInit): Promise<ResultadoInit> {
     items.push({ ruta: NOMBRE_ARCHIVO, estado: 'saltado' });
     items.push(sugerirAlcance(previo.texto));
     if (respuestas && perfil) items.push(sugerirRespuestas(previo.contrato, perfil, respuestasParaGuardar(respuestas)));
+    const sugerencia = sugerirRamas(previo.contrato, respuestas ? ramasDeRespuesta(respuestas['ramas']) : escaneo.ramas);
+    if (sugerencia) items.push(sugerencia);
   } else {
     const extra: ExtraAiFirst = {};
     if (respuestas?.['fase']) extra.fase = respuestas['fase'];
     if (perfil) extra.perfil = perfil;
     if (respuestas) extra.adaptacion = respuestasParaGuardar(respuestas);
+    const ramas = ramasDeRespuesta(respuestas?.['ramas']);
+    if (ramas) extra.ramas = ramas;
     const aiFirst = generarAiFirst(escaneo, hoy, extra);
     interpretar(aiFirst); // Lo que init escribe tiene que poder leerlo audit. Si no, es un bug de init.
     escribirSiFalta(NOMBRE_ARCHIVO, aiFirst);
@@ -1217,6 +1259,20 @@ function sugerirRespuestas(contrato: AiFirst | undefined, perfil: Perfil, guarda
     ruta,
     estado: 'sugerido',
     razon: `añade al frontmatter ${partes.join(' y ')} para que init adapte las skills que agregues después`,
+  };
+}
+
+/**
+ * Un AI-FIRST.md que ya existía no gana `ramas` (ADR-003): si la entrevista las
+ * respondió o el repo las tiene en `origin`, se sugiere el YAML para pegar. Si
+ * ya las declara, o no hay ninguna que sugerir, no se dice nada.
+ */
+function sugerirRamas(contrato: AiFirst | undefined, ramas: string[] | undefined): ItemInstalado | undefined {
+  if (!contrato || contrato.ramas || !ramas || ramas.length === 0) return undefined;
+  return {
+    ruta: `${NOMBRE_ARCHIVO} (ramas)`,
+    estado: 'sugerido',
+    razon: `añade al frontmatter «ramas: { promocion: [${ramas.join(', ')}] }» para que ai-first ramas y el cierre de sesión limpien las ramas que ya entraron`,
   };
 }
 

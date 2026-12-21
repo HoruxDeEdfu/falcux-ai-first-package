@@ -40,7 +40,11 @@ export function globARegex(patron: string): RegExp {
     return new RegExp(`(^|/)${segmentoARegex(patron)}$`);
   }
 
-  // Con «/»: ruta completa. `**` puede ser cero o más directorios.
+  return completaARegex(patron);
+}
+
+/** Con «/»: ruta completa. `**` puede ser cero o más directorios. */
+function completaARegex(patron: string): RegExp {
   const partes = patron.split('/').map((p) => (p === '**' ? MARCA_DOBLE : segmentoARegex(p)));
   let cuerpo = partes.join('/');
   cuerpo = cuerpo.split(MARCA_DOBLE + '/').join('(?:.*/)?').split(MARCA_DOBLE).join('.*');
@@ -53,4 +57,14 @@ export function coincide(patron: string, ruta: string): boolean {
 
 export function coincideAlguno(patrones: readonly string[], ruta: string): string | undefined {
   return patrones.find((p) => coincide(p, ruta));
+}
+
+/**
+ * Un nombre entero contra un patrón, como los de `ramas.protegidas`. No sirve
+ * `coincide`: sin «/», compara contra el último segmento, y `v*` protegería
+ * también a `feature/v2`. Acá el patrón cubre el nombre completo; `*` no
+ * cruza «/», `**` sí.
+ */
+export function coincideNombre(patron: string, nombre: string): boolean {
+  return completaARegex(patron).test(nombre);
 }

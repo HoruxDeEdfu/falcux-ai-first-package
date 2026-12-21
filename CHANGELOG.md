@@ -12,7 +12,35 @@ que es el último momento en que el texto alcanza a viajar en el tarball. Si el
 publish se retrasa a otro día, la fecha se corrige al publicar. Una versión
 etiquetada que nunca llegó al registro se marca «sin publicar».
 
-## [0.8.2] — 2026-12-18
+## [0.9.0] — 2026-12-21
+
+### Agregado
+
+- **`ai-first ramas`, el cuarto comando.** Lee la clave nueva `ramas` de
+  `AI-FIRST.md`: `promocion`, el camino del trabajo hasta producción en orden
+  (por ejemplo `[dev, qa, prod]`), y `protegidas`, patrones de ramas que nunca
+  se borran. Sin banderas sólo reporta qué ramas de trabajo ya entraron y si las
+  de promoción están sincronizadas. `--limpiar` borra, en local y en `origin`,
+  las ramas cuya punta ya está en una de ellas: no se pierde ningún commit.
+  `--integrar <rama>` la integra con `merge --no-ff` en la primera de
+  `promocion`, la empuja y la borra; con un conflicto aborta sin empujar nada.
+  La sincronía se reporta y nunca se corrige. Una rama que entró por un PR con
+  squash no se reconoce como integrada y queda viva.
+- **`protocolo-cierre` limpia e integra las ramas** cuando el repo declara
+  `ramas`. El Paso 0 nuevo borra las que ya entraron, y la Fase D nueva, después
+  del commit y con un sí explícito, integra la rama de la sesión. Sin `ramas`,
+  la skill hace lo mismo que antes.
+- **La entrevista de `init` pregunta las ramas de promoción**, con las de
+  `origin` que el repo ya conoce como respuesta por defecto. Sin entrevista
+  quedan comentadas en el `AI-FIRST.md` nuevo; sobre uno que ya existe, se
+  sugieren.
+
+Incluye entera la `0.8.2`, que no llegó a publicarse.
+
+## [0.8.2] — 2026-12-18 — sin publicar
+
+> Subida en el manifiesto y nunca publicada: la `0.9.0` salió antes y la
+> incluye entera.
 
 ### Corregido
 

@@ -208,6 +208,13 @@ adaptacion:
   lint: ""                      # vacío: este proyecto no tiene comando de lint
   manifiesto: "package.json"
 
+# Las ramas, para `ai-first ramas`. promocion es el camino del trabajo hasta
+# producción, en orden: se integra en la primera. protegidas son patrones de
+# ramas que tampoco se borran. audit no lo lee.
+ramas:
+  promocion: [dev, qa, prod]
+  protegidas: ["dev-sprint-*"]
+
 zonas_prohibidas:
   - ruta: migrations/
     razon: esquema vivo en produccion
@@ -266,6 +273,11 @@ Notas de diseño:
   una respuesta («no hay»), una clave ausente es una pregunta que nunca se hizo,
   y la skill adaptada dice lo primero y calla lo segundo. Sin `perfil`, `init`
   no adapta lo que instala después y lo reporta como sugerido (ADR-026).
+- **`ramas` es de `ai-first ramas` y de `protocolo-cierre`, no del detector.**
+  Es opcional. Una rama se borra solo si su punta ya está en una de
+  `promocion` o de `protegidas` en `origin`, y nunca se borra ninguna de
+  ellas. La sincronía entre las de `promocion` se reporta, no se corrige
+  (ADR-029).
 - **`formato: 1` permite migrar.** Un `AI-FIRST.md` de formato desconocido detiene
   al detector con un mensaje, no lo interpreta a medias.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Punto de entrada de `npx @falcux/ai-first`.
 //
-// Tres comandos hoy: `init`, `skill` y `audit`. Los otros tres del mapa v1
+// Cuatro comandos hoy: `init`, `skill`, `audit` y `ramas`. Los otros tres del mapa v1
 // —sync, adr, handoff— están mapeados en docs/HANDOFF.md y no escritos: se anuncian
 // como tales en vez de fingir que corren.
 //
@@ -9,14 +9,19 @@
 //   0  sin hallazgos, o sólo P1/P2 sin `--estricto`
 //   1  algún P0, o P1/P2 con `--estricto`
 //   2  error de uso: no hay AI-FIRST.md, formato desconocido, no es un repo git,
-//      una flag inválida, una skill que el paquete no trae, un bloque roto en AGENTS.md
+//      una flag inválida, una skill que el paquete no trae, un bloque roto en AGENTS.md,
+//      un AI-FIRST.md sin `ramas` para `ai-first ramas`
+//
+// `ai-first ramas` usa los suyos: 0 si hizo lo pedido, 1 si no pudo integrar o
+// borrar, 2 de uso. Un desfase entre ramas de promoción no cambia el código.
 
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ErrorAiFirst } from './ai-first-md.js';
+import { ErrorAiFirst, leer as leerContrato } from './ai-first-md.js';
+import { codigoDeRamas, reporteDeRamas, reporteDeRamasJson, revisarRamas } from './ramas.js';
 import { auditar } from './audit.js';
 import { CARPETA_SKILLS, iniciar, instalarSkillsSueltas, type Escaneo, type ItemInstalado } from './init.js';
 import {
@@ -46,6 +51,7 @@ Uso:
   ai-first skill <nombres> [--raiz <dir>] [--enlazar]
                  [--entrevista | --sin-entrevista]
   ai-first audit [opciones]
+  ai-first ramas [--limpiar | --integrar <rama>] [--json] [--raiz <dir>]
 
 init configura el repo para la metodología y nunca sobreescribe: lo que ya
 existe se salta, se reporta como saltado y el comando sigue. En una carpeta que
@@ -117,6 +123,23 @@ Opciones de audit:
   --raiz <dir>     Raíz del repositorio. Por defecto, el directorio actual.
   -h, --help       Esta ayuda.
   -v, --version    La versión instalada del paquete.
+
+ramas lee la clave «ramas» de AI-FIRST.md —promocion, el camino hasta
+producción en orden, y protegidas, patrones de ramas que nunca se borran— y
+trae origin antes de decidir. Sin banderas sólo reporta: qué ramas de trabajo
+ya entraron y si las de promoción están sincronizadas. La sincronía nunca se
+corrige: avanzar qa o prod lo decide una persona.
+
+Opciones de ramas:
+  --limpiar          Borra, en local y en origin, las ramas cuya punta ya está
+                     en una de promocion o de protegidas. Nunca una de ellas, ni
+                     la rama actual, ni una recién creada sin commits propios.
+                     Una rama que entró por un PR con squash no se reconoce y
+                     queda viva.
+  --integrar <rama>  La integra con merge --no-ff en la primera de promocion,
+                     la empuja y la borra en local y en origin. Con el árbol
+                     sucio no empieza; con un conflicto aborta sin empujar nada.
+  --json, --raiz     Como en audit.
 
 Puntaje: entropía = min(100, 40·P0 + 20·P1 + 8·P2). Más alto es peor.
 `;
@@ -262,6 +285,8 @@ function leerOpciones(argv: string[]) {
         'sin-hook': { type: 'boolean', default: false },
         'hook-local': { type: 'boolean', default: false },
         'sin-ci': { type: 'boolean', default: false },
+        limpiar: { type: 'boolean', default: false },
+        integrar: { type: 'string' },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
       },
@@ -307,7 +332,7 @@ async function main(argv: string[]): Promise<number> {
   if (comando === 'skill') {
     // Las opciones se leen juntas para todos los comandos, así que las que
     // no son de `skill` se rechazan acá: hablan de piezas que no escribe.
-    const ajenas = ['skills', 'sin-hook', 'hook-local', 'sin-ci', 'base', 'estricto', 'registrar', 'json'] as const;
+    const ajenas = ['skills', 'sin-hook', 'hook-local', 'sin-ci', 'base', 'estricto', 'registrar', 'json', 'limpiar', 'integrar'] as const;
     const ajena = ajenas.find((o) => values[o] !== undefined && values[o] !== false);
     if (ajena) {
       process.stderr.write(`«--${ajena}» no es de «skill», que acepta --raiz, --enlazar, --entrevista y --sin-entrevista.\n`);
@@ -386,6 +411,30 @@ async function main(argv: string[]): Promise<number> {
     ];
     process.stdout.write(salida.join('\n'));
     return 0;
+  }
+
+  if (comando === 'ramas') {
+    const propias = new Set(['limpiar', 'integrar', 'json', 'raiz', 'help', 'version']);
+    const ajena = Object.entries(values).find(([k, v]) => !propias.has(k) && v !== undefined && v !== false)?.[0];
+    if (ajena) {
+      process.stderr.write(`«--${ajena}» no es de «ramas», que acepta --limpiar, --integrar <rama>, --json y --raiz.\n`);
+      return 2;
+    }
+    if (values.limpiar && values.integrar !== undefined) {
+      process.stderr.write('--limpiar y --integrar se contradicen: integra primero y limpia en otra corrida.\n');
+      return 2;
+    }
+    const contrato = await leerContrato(raiz);
+    if (!contrato.ramas) {
+      throw new ErrorAiFirst(
+        'AI-FIRST.md no declara «ramas». Añade al frontmatter «ramas: { promocion: [dev, qa, prod] }» con las ramas de tu repo, en orden hasta producción.',
+      );
+    }
+    const opcionesRamas: Parameters<typeof revisarRamas>[2] = { limpiar: values.limpiar };
+    if (values.integrar !== undefined) opcionesRamas.integrar = values.integrar;
+    const informe = revisarRamas(raiz, contrato.ramas, opcionesRamas);
+    process.stdout.write((values.json ? reporteDeRamasJson(informe) : reporteDeRamas(informe, contrato.proyecto ?? '')) + '\n');
+    return codigoDeRamas(informe);
   }
 
   if (comando !== 'audit') {

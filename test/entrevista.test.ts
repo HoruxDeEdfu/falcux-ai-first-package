@@ -4,6 +4,8 @@ import { bloqueDeSkill, clavesQueLeen, ENCABEZADO_ADAPTACION } from '../src/adap
 import {
   artefactosDelPerfil,
   cuantasPreguntas,
+  preguntaDeRamas,
+  ramasDeRespuesta,
   cuantasPreguntasPara,
   entrevistar,
   entrevistarPara,
@@ -77,7 +79,7 @@ test('la confirmación acepta las formas usuales de decir que sí', () => {
 test('la entrevista recorre todas las preguntas y deja las respuestas interpretadas', async () => {
   const e = escaneo();
   const total = cuantasPreguntas(e);
-  assert.equal(total, preguntasBase(e).length + 1 + 1, 'las base, la secuencia y una zona');
+  assert.equal(total, preguntasBase(e).length + 1 + 1 + 1, 'las base, la secuencia, una zona y las ramas');
 
   const respuestas = await entrevistar(
     e,
@@ -93,8 +95,10 @@ test('la entrevista recorre todas las preguntas y deja las respuestas interpreta
       'package.json', // manifiesto
       'contenido', // secuencia
       'no', // .env* no es zona
+      'dev, qa, prod', // ramas
     ]),
   );
+  assert.equal(respuestas['ramas'], 'dev, qa, prod');
 
   assert.equal(respuestas['proyecto'], 'tienda');
   assert.equal(respuestas['fase'], 'mvp');
@@ -328,4 +332,14 @@ test('la entrevista reducida pregunta sólo lo que leen las skills, y la secuenc
   assert.deepEqual(r, { producto: 'cli', verificacion: 'npm test', secuencia: 'contrato-cli' });
   assert.equal(cuantasPreguntasPara(escaneo(), ['secuencia', 'verificacion']), 3);
   assert.equal(cuantasPreguntasPara(escaneo(), []), 0);
+});
+
+test('la pregunta de ramas propone las que el repo conoce y la respuesta se lee en orden', () => {
+  assert.equal(preguntaDeRamas(escaneo({ ramas: ['develop', 'qa', 'main'] })).porDefecto, 'develop, qa, main');
+  assert.equal(preguntaDeRamas(escaneo()).porDefecto, '', 'sin ramas conocidas no se inventa ninguna');
+  assert.deepEqual(ramasDeRespuesta('dev, qa, prod'), ['dev', 'qa', 'prod']);
+  assert.deepEqual(ramasDeRespuesta('dev → qa → prod'), ['dev', 'qa', 'prod']);
+  assert.deepEqual(ramasDeRespuesta('dev qa dev'), ['dev', 'qa']);
+  assert.equal(ramasDeRespuesta('ninguna'), undefined);
+  assert.equal(ramasDeRespuesta(''), undefined);
 });

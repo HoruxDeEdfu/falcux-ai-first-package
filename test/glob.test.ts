@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coincide } from '../src/glob.js';
+import { coincide, coincideNombre } from '../src/glob.js';
 
 test('prefijo de directorio: todo lo que esté debajo', () => {
   assert.ok(coincide('migrations/', 'migrations/001.sql'));
@@ -31,4 +31,14 @@ test('los caracteres especiales de regex se escapan', () => {
   assert.ok(!coincide('a.b', 'aXb'));
   assert.ok(coincide('a.b', 'dir/a.b'));
   assert.ok(coincide('lib/(grupo)/x.ts', 'lib/(grupo)/x.ts'));
+});
+
+test('coincideNombre compara el nombre entero, no su último segmento: v* no protege feature/v2', () => {
+  assert.ok(coincideNombre('v*', 'v2'));
+  assert.ok(!coincideNombre('v*', 'feature/v2'), 'coincide lo atraparía por el nombre de archivo');
+  assert.ok(coincide('v*', 'feature/v2'));
+  assert.ok(coincideNombre('dev-sprint-*', 'dev-sprint-12'));
+  assert.ok(coincideNombre('changeset-release/*', 'changeset-release/main'));
+  assert.ok(!coincideNombre('release/*', 'release/2026/q4'), '* no cruza «/»');
+  assert.ok(coincideNombre('release/**', 'release/2026/q4'));
 });

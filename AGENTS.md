@@ -14,7 +14,7 @@ sin scope se descartó (ADR-011).
 ## Estructura
 
 ```
-src/cli.ts                 Entrada de `ai-first`. Tres comandos: init, skill y audit.
+src/cli.ts                 Entrada de `ai-first`. Cuatro comandos: init, skill, audit y ramas.
 src/init.ts                Configura el repo: escanea, escribe, instala skills y las adapta.
 src/entrevista.ts          Las preguntas de init, como datos. El perfil decide qué se instala.
 src/adaptacion.ts          Qué respuesta va a qué skill, dentro de sus marcas.
@@ -22,6 +22,7 @@ src/audit.ts               Orquesta las cinco verificaciones y el puntaje.
 src/verificaciones/        Un archivo por check, en el orden de la spec.
 src/ai-first-md.ts         El lector del contrato. Único sitio que interpreta el frontmatter.
 src/puntaje.ts             40·P0 + 20·P1 + 8·P2. Calibrado contra la portada del sitio.
+src/ramas.ts               Las ramas que ya entraron, la integración y la sincronía (ADR-029).
 src/git.ts  src/glob.ts  src/markdown.ts   Lo único que se le pregunta a git, a los patrones y al Markdown.
 test/                      node:test sobre repos git desechables. Sin mocks.
 skills/                    Las 12 skills. Acá es su único hogar desde ADR-006. El sitio enlaza a las de `prod`.
@@ -51,6 +52,7 @@ pnpm run build
 pnpm run audit:self     # el detector sobre este repo. Debe dar 0 / 100.
 node dist/src/cli.js init  --raiz <repo>
 node dist/src/cli.js audit --raiz <repo> [--base <ref>] [--estricto] [--registrar] [--json]
+node dist/src/cli.js ramas [--limpiar | --integrar <rama>]   # lo corre protocolo-cierre
 ```
 
 ## Cómo se trabaja acá: con nuestras propias skills
@@ -235,4 +237,7 @@ tildes**; el resto, con ellas.
 - **No añadas un modelo, una API ni una llamada de red** al detector, ni al
   `init`. Lo generativo lo conduce una skill, que ejecuta el agente del
   adoptante; el paquete entrega el procedimiento, no la inferencia (ADR-019).
+  `ai-first ramas` es la única excepción, y es la red de git contra el remoto
+  del propio repo: `fetch`, `push` y `push --delete` (ADR-029). La detección
+  de ramas de `init` lee lo que el repo ya sabe, sin `fetch`.
 - **No metas contenido del sitio acá.** El sitio documenta; este repo entrega.

@@ -353,6 +353,31 @@ export function preguntasDePuntoDeControl(alcance: AlcanceEntrevista): Pregunta[
   return salida;
 }
 
+/**
+ * Las ramas por las que pasa el trabajo hasta producción, para `ai-first
+ * ramas` (ADR-029). El valor por defecto son las que el repo ya conoce de
+ * `origin`; sin ninguna, vacío: lo que no se sabe no se inventa.
+ */
+export function preguntaDeRamas(e: Escaneo): Pregunta {
+  return {
+    clave: 'ramas',
+    enunciado: '¿Por qué ramas pasa el trabajo hasta producción? Enter si no aplica.',
+    tipo: 'texto',
+    porDefecto: e.ramas?.join(', ') ?? '',
+    ayuda:
+      'En orden, separadas por comas: la primera es donde se integra cada cambio. Las lee ai-first ramas, que el cierre de sesión\n' +
+      '  usa para borrar las ramas que ya entraron. «ninguna» deja el contrato sin ramas.',
+  };
+}
+
+/** Las ramas de una respuesta: separadas por comas, espacios o flechas. «ninguna» o vacía, ninguna. */
+export function ramasDeRespuesta(respuesta: string | undefined): string[] | undefined {
+  const texto = (respuesta ?? '').trim();
+  if (texto === '' || texto.toLowerCase() === 'ninguna') return undefined;
+  const ramas = [...new Set(texto.split(/[\s,>→]+/).filter((r) => r !== '' && r !== '-'))];
+  return ramas.length > 0 ? ramas : undefined;
+}
+
 /** Una confirmación por cada zona que el escaneo sugirió. */
 export function preguntasDeZonas(e: Escaneo): Pregunta[] {
   return e.zonas.map((z) => ({
@@ -492,6 +517,9 @@ export async function entrevistar(escaneo: Escaneo, leer: Lector, alcance?: Alca
   if (alcance?.skills) await responder(preguntaDeSkills(alcance.skills, perfilDe(respuestas), escaneo.changesets !== undefined));
   if (alcance) for (const p of preguntasDePuntoDeControl(alcance)) await responder(p);
   for (const p of preguntasDeZonas(escaneo)) await responder(p);
+  // Al final: es la única que no adapta ninguna skill, y así las respuestas de
+  // antes no cambian de sitio para quien ya conoce la entrevista.
+  await responder(preguntaDeRamas(escaneo));
 
   return respuestas;
 }
@@ -561,5 +589,5 @@ export function formatearPregunta(p: Pregunta): string {
 /** Cuántas preguntas tiene la entrevista completa, para anunciarlo antes de empezar. */
 export function cuantasPreguntas(escaneo: Escaneo, alcance?: AlcanceEntrevista): number {
   const extra = alcance ? (alcance.skills ? 1 : 0) + preguntasDePuntoDeControl(alcance).length : 0;
-  return preguntasBase(escaneo).length + 1 + extra + preguntasDeZonas(escaneo).length;
+  return preguntasBase(escaneo).length + 1 + extra + preguntasDeZonas(escaneo).length + 1;
 }

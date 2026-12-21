@@ -165,3 +165,114 @@ export function cuerposDeCommits(raiz: string, base: string): string[] {
 export function ultimoTag(raiz: string): string | undefined {
   return lineas(gitOpcional(raiz, ['tag', '--list', '--sort=-creatordate']))[0];
 }
+
+// ---------------------------------------------------------------------------
+// Ramas: lo que `ai-first ramas` pregunta y hace (ADR-029)
+// ---------------------------------------------------------------------------
+//
+// Es lo único del paquete que cambia ramas o habla con el remoto. El detector e
+// `init` no llaman a nada de esta sección, salvo `ramasRemotasConocidas`, que
+// lee referencias que ya están en el repo, sin red.
+
+/** El remoto del que se leen las bases y donde se borra. */
+export const REMOTO = 'origin';
+
+export function tieneRemoto(raiz: string): boolean {
+  return lineas(gitOpcional(raiz, ['remote'])).includes(REMOTO);
+}
+
+/** `fetch --prune`. Devuelve falso si no pudo, sin red o sin permiso. */
+export function traerDelRemoto(raiz: string): boolean {
+  return gitOpcional(raiz, ['fetch', '--quiet', '--prune', REMOTO]) !== undefined;
+}
+
+export function ramasLocales(raiz: string): string[] {
+  return lineas(gitOpcional(raiz, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']));
+}
+
+/**
+ * Las ramas que el repo conoce de `origin`, sin el prefijo y sin `HEAD`. Lee
+ * lo que ya hay: sin `fetch`, así que `init` la puede usar sin red.
+ */
+export function ramasRemotasConocidas(raiz: string): string[] {
+  return lineas(gitOpcional(raiz, ['for-each-ref', '--format=%(refname:lstrip=3)', `refs/remotes/${REMOTO}`])).filter(
+    (r) => r !== 'HEAD',
+  );
+}
+
+/** La rama en la que se está parado, o `undefined` con HEAD suelto. */
+export function ramaActual(raiz: string): string | undefined {
+  const r = gitOpcional(raiz, ['branch', '--show-current'])?.trim();
+  return r ? r : undefined;
+}
+
+/** La rama por defecto de `origin`, si el repo la conoce (`origin/HEAD`). */
+export function ramaPorDefectoRemota(raiz: string): string | undefined {
+  const r = gitOpcional(raiz, ['symbolic-ref', '--quiet', '--short', `refs/remotes/${REMOTO}/HEAD`])?.trim();
+  return r ? r.replace(`${REMOTO}/`, '') : undefined;
+}
+
+export function punta(raiz: string, ref: string): string | undefined {
+  return gitOpcional(raiz, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])?.trim();
+}
+
+/** ¿Todo lo de `ref` está ya en `base`? */
+export function esAncestro(raiz: string, ref: string, base: string): boolean {
+  return gitOpcional(raiz, ['merge-base', '--is-ancestor', ref, base]) !== undefined;
+}
+
+/** Cuántos commits tiene `desde` que `hasta` no tiene. */
+export function commitsQueFaltan(raiz: string, desde: string, hasta: string): number {
+  return Number(gitOpcional(raiz, ['rev-list', '--count', `${hasta}..${desde}`])?.trim() ?? 0);
+}
+
+/** Sin cambios, ni en el índice, ni sin seguimiento. */
+export function arbolLimpio(raiz: string): boolean {
+  return lineas(gitOpcional(raiz, ['status', '--porcelain'])).length === 0;
+}
+
+/** Una acción de git que puede fallar: devuelve el mensaje de error, o `undefined` si salió bien. */
+function intentar(raiz: string, args: string[]): string | undefined {
+  try {
+    git(raiz, args);
+    return undefined;
+  } catch (error) {
+    const stderr = (error as { stderr?: unknown }).stderr;
+    return (typeof stderr === 'string' && stderr.trim()) || (error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** Cambia de rama. Si sólo existe en `origin`, git la crea con seguimiento. */
+export function cambiarDeRama(raiz: string, rama: string): string | undefined {
+  return intentar(raiz, ['switch', '--quiet', rama]);
+}
+
+/** Avanza la rama actual hasta `ref`, sólo si es avance rápido. */
+export function avanzarHasta(raiz: string, ref: string): string | undefined {
+  return intentar(raiz, ['merge', '--quiet', '--ff-only', ref]);
+}
+
+export function mezclarSinAvance(raiz: string, rama: string): string | undefined {
+  return intentar(raiz, ['merge', '--quiet', '--no-ff', '--no-edit', rama]);
+}
+
+export function abortarMezcla(raiz: string): void {
+  gitOpcional(raiz, ['merge', '--abort']);
+}
+
+/**
+ * Borra una rama local. Con `forzar` es `-D`: lo usa la limpieza, que ya
+ * comprobó contra `origin` que la punta entró, y `-d` compararía contra la rama
+ * actual. La integración usa `-d`: si no entró entera, git se niega.
+ */
+export function borrarRamaLocal(raiz: string, rama: string, forzar: boolean): string | undefined {
+  return intentar(raiz, ['branch', '--quiet', forzar ? '-D' : '-d', rama]);
+}
+
+export function empujar(raiz: string, rama: string): string | undefined {
+  return intentar(raiz, ['push', '--quiet', REMOTO, rama]);
+}
+
+export function borrarRamaRemota(raiz: string, rama: string): string | undefined {
+  return intentar(raiz, ['push', '--quiet', REMOTO, '--delete', rama]);
+}

@@ -56,6 +56,18 @@ export interface Artefactos {
   [otro: string]: string | undefined;
 }
 
+/**
+ * Las ramas del repo, para `ai-first ramas`: el camino del trabajo hasta
+ * producción y las que nunca se borran. Opcional: sin ella, el comando sale con
+ * 2 y el cierre se salta sus pasos de ramas. `audit` no la lee.
+ */
+export interface Ramas {
+  /** En orden, de donde se integra a producción. Todas son bases y ninguna se borra. */
+  promocion: string[];
+  /** Patrones de ramas que tampoco se borran, y que también cuentan como bases. */
+  protegidas: string[];
+}
+
 export interface Auditoria {
   fecha: string;
   entropia: number;
@@ -76,6 +88,7 @@ export interface AiFirst {
    * `audit` no lo lee.
    */
   adaptacion?: Record<string, string>;
+  ramas?: Ramas;
   zonas_prohibidas: ZonaProhibida[];
   superficies_de_decision: string[];
   alcance: Alcance;
@@ -176,6 +189,19 @@ function adaptacion(v: unknown): Record<string, string> | undefined {
   return salida;
 }
 
+/**
+ * Las ramas, o `undefined` si no están. Una `promocion` vacía es error de
+ * formato y no «sin ramas»: el comando integraría en una rama que no existe.
+ */
+function ramas(v: unknown): Ramas | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!esObjeto(v)) throw new ErrorAiFirst('«ramas» debe ser un mapa con «promocion» y, si hace falta, «protegidas».');
+  const promocion = listaDeCadenas(v['promocion'], 'ramas.promocion');
+  if (promocion.length === 0) throw new ErrorAiFirst('«ramas.promocion» necesita al menos una rama: la primera es donde se integra.');
+  if (new Set(promocion).size !== promocion.length) throw new ErrorAiFirst('«ramas.promocion» repite una rama.');
+  return { promocion, protegidas: listaDeCadenas(v['protegidas'], 'ramas.protegidas') };
+}
+
 function auditoria(v: unknown): Auditoria | undefined {
   if (!esObjeto(v)) return undefined;
   const h = esObjeto(v['hallazgos']) ? v['hallazgos'] : {};
@@ -214,6 +240,8 @@ export function interpretar(texto: string): AiFirst {
   if (perf) salida.perfil = perf;
   const adapt = adaptacion(datos['adaptacion']);
   if (adapt) salida.adaptacion = adapt;
+  const ram = ramas(datos['ramas']);
+  if (ram) salida.ramas = ram;
   const aud = auditoria(datos['auditoria']);
   if (aud) salida.auditoria = aud;
   return salida;

@@ -1,19 +1,20 @@
 ---
 name: protocolo-cierre
-description: "Ejecuta la Fase A del protocolo de cierre de sesión: actualiza el SESSION_LOG, actualiza los docs afectados y enruta los aprendizajes al destino correcto según el árbol de decisión del AGENTS.md, incluida la fila del ADR cuando la sesión tomó una decisión arquitectónica. Activar al terminar cualquier sesión de implementación, antes de hacer commit. Las Fases B (verificar) y C (commit) las hace el humano."
+description: "Ejecuta la Fase A del protocolo de cierre de sesión: actualiza el SESSION_LOG, actualiza los docs afectados y enruta los aprendizajes al destino correcto según el árbol de decisión del AGENTS.md, incluida la fila del ADR cuando la sesión tomó una decisión arquitectónica. Si AI-FIRST.md declara ramas, limpia antes las que ya entraron y, después del commit y con un sí explícito, integra la rama de la sesión. Activar al terminar cualquier sesión de implementación, antes de hacer commit. Las Fases B (verificar) y C (commit) las hace el humano."
 ---
 
 ## Propósito
 
-Automatizar la **Fase A** del protocolo de cierre. Es la única fase delegable a la AI.
+Automatizar la **Fase A** del protocolo de cierre. Es la única fase delegable a la AI. La Fase D la ejecuta la AI, pero solo con el sí del humano.
 
 ```
 Fase A — Documentar      → la AI (este skill)
 Fase B — Verificar       → el humano, no delegable
 Fase C — Commit          → el humano, no delegable
+Fase D — Integrar        → la AI, con un sí explícito (solo si el repo declara ramas)
 ```
 
-La razón de la separación: la AI puede describir lo que hizo, pero no puede juzgar si lo que hizo está bien. Y un commit es una firma — la firma tiene dueño.
+La razón de la separación: la AI puede describir lo que hizo, pero no puede juzgar si lo que hizo está bien. Y un commit es una firma — la firma tiene dueño. Integrar va después de la firma, nunca antes.
 
 ## Cuándo activar
 
@@ -27,6 +28,18 @@ La razón de la separación: la AI puede describir lo que hizo, pero no puede ju
 ---
 
 ## Ejecución — pasos en orden estricto
+
+### Paso 0 — Limpiar las ramas que ya entraron
+
+**Solo si `AI-FIRST.md` declara `ramas`.** Si no, saltar este paso y la Fase D.
+
+```bash
+ai-first ramas --limpiar
+```
+
+Borra, en local y en `origin`, las ramas de trabajo cuya punta ya está entera en una de `ramas.promocion` o de `ramas.protegidas`: no se pierde ningún commit. Nunca toca esas ramas, ni la rama en la que estás parado, ni una recién creada sin commits propios. Recoge las que quedaron vivas por un «no» en la Fase D de un cierre anterior y las que se integraron por otro lado.
+
+Imprime además la **sincronía** de las ramas de promoción: si a `qa` le faltan commits de `prod`, por ejemplo. Se reporta y no se corrige: avanzar una rama de promoción lo decide el humano. Lo que imprime el comando va al reporte del Paso 7.
 
 ### Paso 1 — Recopilar contexto objetivo
 
@@ -137,6 +150,8 @@ Si amerita bump, ejecutar `version-bump` (que pedirá confirmación). Si no, ind
 ✓ Versión: 0.X.X → 0.Y.Z (MINOR)  |  "sin cambio (solo fixes/docs)"
 ✓ Schema: sin cambios  |  "schema + migración presentes"  |  "⚠ schema modificado SIN migración"
 ✓ ADR: sin decisiones esta sesión  |  "ADR-00N agregado"  |  "⚠ hubo decisión y no se registró"
+✓ Ramas: borradas [lista]  |  "sin ramas para limpiar"  |  "no aplica: AI-FIRST.md no declara ramas"
+✓ Sincronía: [ramas] alineadas  |  "⚠ a qa le faltan N commits de prod"
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 FASE B — Tu turno (no delegable):
@@ -149,8 +164,32 @@ FASE B — Tu turno (no delegable):
 □ Si hubo bump: ¿las versiones quedaron sincronizadas?
 
 Cuando todo esté verde → Fase C: commit de código + docs juntos.
+Si la sesión trabajó en una rama → después del commit, Fase D.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
+
+### Fase D — Integrar y volver a la rama de integración
+
+**Solo si `AI-FIRST.md` declara `ramas` y la sesión trabajó en una rama propia.** Va después del commit de la Fase C. Antes de tocar nada, preguntar:
+
+> ¿Ya se puede integrar `<rama>` a `<primera de ramas.promocion>` y borrarla?
+
+Con un **sí explícito**:
+
+```bash
+ai-first ramas --integrar <rama>
+```
+
+El comando comprueba que el árbol esté limpio, integra con `merge --no-ff`, empuja la rama de integración y borra la de la sesión en local y en `origin`. Termina parado en la rama de integración.
+
+| Resultado | Qué hacer |
+|-----------|-----------|
+| Integrada | Reportar `✓ Integrada: <rama> → <destino>, borrada en local y en origin` |
+| Conflicto | El comando ya abortó y dejó todo como estaba. **No resolverlo por cuenta propia**: avisar con los archivos en conflicto |
+| Árbol sucio | Hay algo sin commit: volver a la Fase C |
+| El humano dijo no | La rama queda viva. Reportar `✓ <rama> sigue viva (se integra después)`. El Paso 0 de un cierre futuro la borra cuando entre |
+
+Si la sesión trabajó directo en la rama de integración, no hay nada que integrar: solo confirmar que el push salió.
 
 ---
 
@@ -163,6 +202,9 @@ Cuando todo esté verde → Fase C: commit de código + docs juntos.
 - NO engordar el AGENTS.md con gotchas de stack ya resueltas.
 - NO fabricar archivos modificados — solo los que aparecen en `git diff` / `git status`.
 - NO hacer el commit. Eso es Fase C.
+- NO integrar sin un sí explícito, ni antes del commit de la Fase C.
+- NO resolver un conflicto de merge por cuenta propia: el comando aborta, y la AI avisa.
+- NO sincronizar las ramas de promoción. El reporte dice qué falta; el merge a `qa` o a `prod` lo decide el humano.
 
 ---
 
@@ -171,5 +213,6 @@ Cuando todo esté verde → Fase C: commit de código + docs juntos.
 1. Ajusta la tabla de documentos a los artefactos reales de tu proyecto.
 2. El árbol de enrutamiento de aprendizajes es lo más valioso de este skill: define los destinos **antes** de necesitarlos, o todo termina en el AGENTS.md.
 3. Si no versionas, elimina el Paso 6.
+4. Si trabajas con ramas por cambio, declara `ramas` en `AI-FIRST.md` —`promocion`, el camino hasta producción en orden, y `protegidas` si hace falta—: activa el Paso 0 y la Fase D. `ai-first init` la pregunta.
 
 Capítulo de referencia: Falcux AI-First — Parte III, «Protocolo de cierre de sesión».

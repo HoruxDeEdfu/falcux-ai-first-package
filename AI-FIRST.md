@@ -20,6 +20,11 @@ adaptacion:
   lint: ""
   manifiesto: "package.json"
 
+# Las ramas, para `ai-first ramas` y el cierre de sesión (ADR-029). No hay qa:
+# prod avanza desde dev con --ff-only, y sólo cuando Charlie lo decide.
+ramas:
+  promocion: [dev, prod]
+
 # Sin zonas hoy. skills/ lo fue mientras el sitio la sobreescribía con rsync
 # (hasta el 2026-09-17, ADR-006); ahora se edita acá. El check 1 se reporta
 # omitido, que es lo honesto: no hay zona que inventar.
