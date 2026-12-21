@@ -51,8 +51,8 @@ el paquete, `ai-first.yml`, corría en todo PR. Se corrigió por
 - lint      → no aplica
 - tests     → PASS, 184 / 184 por exit code
 - `audit:self` → 0 / 100
-- Versión: sin bump todavía. Cambio de comportamiento compatible en lo que
-  escribe `init`: PATCH o MINOR cuando Charlie decida publicar.
+- Versión: `0.9.1` → `0.9.2` (PATCH): cambia lo que `init` escribe en un
+  repo nuevo, sin romper nada ni añadir comando. Charlie pidió publicarla.
 
 ### Pendiente para la siguiente sesión
 - [ ] La skill de diseño de CI, por `protocolo-features`. Debe llevar el
@@ -60,9 +60,9 @@ el paquete, `ai-first.yml`, corría en todo PR. Se corrigió por
       push ni en la rama de integración, despliegue sólo con el push a la rama
       que despliega, `concurrency`, `paths` y `workflow_dispatch`. Pasa de 12
       a 13 skills: requiere ADR, la entrevista y el aviso al sitio.
-- [ ] Al publicar: avisar al sitio del cambio en el flujo, que documenta el
-      punto de control.
-- [ ] Charlie: el tag `v0.9.1` (sesión 26) sigue pendiente.
+- [ ] Al publicar la `0.9.2`: avisar al sitio, que documenta `init`, el
+      `ai-first.yml` en la referencia de templates y Novedades.
+- [x] El tag `v0.9.1` sobre `64b9d27`, puesto por pedido de Charlie.
 
 ---
 
