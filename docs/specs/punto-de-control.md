@@ -68,8 +68,10 @@ y corren donde los cinco checks tienen sentido: sobre commits que ya existen.
    entonces se omite `--base` y el detector corre en modo árbol de trabajo, que
    es lo que hay.
 4. **`init` escribe `.github/workflows/ai-first.yml`**, que corre el detector
-   con `--base` y **con `--estricto`** sobre cada `pull_request`. Es donde el
-   corte por P1 y P2 sí se quiere.
+   con `--base` y **con `--estricto`** en los `pull_request`. Es donde el
+   corte por P1 y P2 sí se quiere. Si el repo declara `ramas`, corre sólo en
+   las puertas: el PR hacia cada rama que sigue a la de integración, y no en el
+   PR entre dos ramas de promoción (CHG-029, ADR-030).
 5. **Nada de esto sobreescribe.** Un `.githooks/pre-push` que ya existe se
    salta y se reporta, igual que todo lo demás (ADR-003). Un `core.hooksPath`
    ya configurado —husky, lefthook— **no se toca**: se reporta como sugerido,
@@ -158,6 +160,11 @@ y corren donde los cinco checks tienen sentido: sobre commits que ya existen.
     **no toca** `core.hooksPath`.
 9. Este repo corre con su propio hook y `pnpm test` sigue en verde.
 10. `audit:self` en 0 / 100 al cerrar.
+11. Con `ramas.promocion: [dev, qa, prod]` declaradas —en el contrato o en la
+    entrevista—, el flujo trae `branches: [qa, prod]` y salta los PR que vienen
+    de `qa` o de `prod`. Sin ramas declaradas, la plantilla tal cual (CHG-029).
+12. Un flujo que ya existe y corre en todo PR no cambia; con ramas declaradas,
+    se reporta como sugerido con el filtro para pegar (CHG-029).
 
 ## Estado de implementación [CRECE]
 
@@ -196,6 +203,15 @@ Codex, que son de otras herramientas. Es la primera vez que el detector encuentr
 algo antes que quien escribía, y ocurrió mientras se escribía el feature que
 existe para que eso pase siempre.
 
+**Las puertas llegaron tres meses después** (CHG-029, 2026-12-21). La plantilla
+corría en todo PR, también en el de `qa` a `prod`, que trae el commit que ya se
+auditó. Currulao lo filtró a mano el 2026-11-05. `init` ahora lo escribe con
+las ramas de `ramas.promocion` y `concurrency` por PR. Las ramas que sólo se
+detectan en `origin` no filtran: van comentadas al `AI-FIRST.md`, y el flujo no
+filtra por algo que el contrato no declara. El filtro se escribe sobre el texto
+de la plantilla para no perder sus comentarios. Si la plantilla cambia de forma,
+`generarFlujoCi` lanza un error en vez de escribir el flujo sin filtro.
+
 ## Preguntas abiertas [OPCIONAL]
 
 Las tres se respondieron el 2026-09-22, antes de escribir código.
@@ -213,3 +229,4 @@ Las tres se respondieron el 2026-09-22, antes de escribir código.
 | Fecha | Cambio |
 |---|---|
 | 2026-09-22 | Escrita. Reemplaza el enunciado del hueco 5 del handoff. |
+| 2026-12-21 | Las puertas del flujo: criterios 11 y 12 (CHG-029, ADR-030). |

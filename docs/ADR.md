@@ -1334,3 +1334,44 @@ skill*: el agente los varía, y no hay prueba que los vigile.
 por un PR con squash no se reconoce como integrada y queda viva: falla del lado
 seguro. El sitio tiene que revisar su capítulo «Gobierno del contexto» por el
 cambio en `protocolo-cierre`, y documentar el comando.
+
+## ADR-030 — El punto de control en integración continua corre sólo en las puertas de las ramas de promoción
+
+- **Fecha:** 2026-12-21
+- **Estado:** aceptada. Extiende ADR-022 (el punto de control) con la clave
+  `ramas` de ADR-029. Cambio en CHG-029; spec en `docs/specs/punto-de-control.md`.
+
+**Contexto.** El flujo que escribe `init` corría en todo pull request, también
+en el de una rama de promoción a la siguiente, que trae el commit que ya se
+auditó en la puerta anterior. Currulao lo filtró a mano el 2026-11-05. Además,
+los CI de los proyectos de Charlie corren en todas las ramas y en cada push.
+Ninguna skill ni template enseña a diseñar un CI, así que el agente usa sus
+valores por defecto.
+
+**Decisión.**
+
+1. Con `ramas.promocion` declaradas, el flujo corre en los PR hacia todas las
+   ramas menos la primera, y salta los PR cuya rama de origen es una de
+   promoción distinta de la primera. Con Changesets, salta también
+   `changeset-release/<base>`. Con una sola rama, ésa es la puerta.
+2. La rama de integración no es puerta. El trabajo entra a ella con un merge
+   local, en la Fase D del cierre, y lo cubre el hook `pre-push`.
+3. Las puertas salen del contrato o de la entrevista, nunca sólo de las ramas
+   detectadas en `origin`.
+4. Un flujo que ya existe no se toca (ADR-003): se sugiere el filtro.
+5. La regla general de diseño de CI va en una skill nueva, que entra aparte
+   como feature. Este cambio sólo corrige lo que el paquete escribe.
+
+**Alternativas.** *Documentar el filtro y dejar la plantilla igual*: cada
+adoptante lo repetiría a mano, como Currulao, y `init` ya conoce las ramas.
+*Correr también en los PR hacia la rama de integración*: lo descartó Charlie;
+corre en cada PR de trabajo y el hook ya cubre esa entrada. *Filtrar con las
+ramas detectadas en `origin`*: el flujo filtraría por algo que el contrato no
+declara. *Una línea en el bloque de AGENTS.md o una sección en el template de
+arquitectura para la regla general*: la primera no alcanza para el criterio
+completo, y la segunda el agente no la consulta cuando escribe un flujo.
+
+**Consecuencias.** Un equipo que integra a la rama de integración por PR pierde
+ahí la auditoría estricta. Conserva el aviso del hook, y puede añadir la rama a
+`branches` a mano. Los repos que ya tienen el flujo lo ven como sugerido en su
+próximo `init`.

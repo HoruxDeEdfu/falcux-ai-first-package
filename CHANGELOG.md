@@ -12,6 +12,19 @@ que es el último momento en que el texto alcanza a viajar en el tarball. Si el
 publish se retrasa a otro día, la fecha se corrige al publicar. Una versión
 etiquetada que nunca llegó al registro se marca «sin publicar».
 
+## [Sin publicar]
+
+### Cambiado
+
+- **El flujo de integración continua corre sólo en las puertas.** Si
+  `AI-FIRST.md` declara `ramas` (o las responde la entrevista), `init` escribe
+  `ai-first.yml` con `branches` en las ramas que siguen a la de integración,
+  por ejemplo `[qa, prod]`. Salta el PR entre dos ramas de promoción, que trae
+  el commit ya auditado, y con Changesets el PR de versiones. Sin ramas, corre
+  en todo PR, como antes. En los dos casos, un push nuevo a un PR cancela la
+  corrida anterior. Un `ai-first.yml` que ya existe no se toca: si corre en
+  todo PR, `init` sugiere el filtro.
+
 ## [0.9.1] — 2026-12-21
 
 ### Corregido

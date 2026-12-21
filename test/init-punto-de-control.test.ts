@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { CARPETA_HOOKS, NOMBRE_HOOK, RUTA_CI, iniciar } from '../src/init.js';
-import { crearRepo, type Repo } from './ayuda.js';
+import { parse as parseYaml } from 'yaml';
+import { CARPETA_HOOKS, NOMBRE_HOOK, RUTA_CI, carpetaPlantillas, generarFlujoCi, iniciar, puertasCi } from '../src/init.js';
+import { aiFirstMd, crearRepo, type Repo } from './ayuda.js';
 
 const RUTA_HOOK = `${CARPETA_HOOKS}/${NOMBRE_HOOK}`;
 const CEROS = '0'.repeat(40);
@@ -291,4 +292,86 @@ test('extremo a extremo: el detector real frena un push con P0 y deja pasar uno 
       rmSync(remoto, { recursive: true, force: true });
       rmSync(bin, { recursive: true, force: true });
     }
+  }));
+
+// ---------------------------------------------------------------------------
+// Las puertas del flujo (CHG-029)
+// ---------------------------------------------------------------------------
+
+type Flujo = { on: { pull_request: null | { branches?: string[] } }; concurrency: unknown; jobs: { auditar: { if?: string } } };
+const leerFlujo = (repo: Repo) => parseYaml(readFileSync(join(repo.raiz, RUTA_CI), 'utf8')) as Flujo;
+
+test('sin ramas, el flujo corre en todo pull request, con concurrency', () =>
+  conRepo(async (repo) => {
+    repo.commit('inicio');
+    await iniciar({ raiz: repo.raiz });
+
+    const flujo = leerFlujo(repo);
+    assert.equal(flujo.on.pull_request, null, 'sin filtro');
+    assert.ok(flujo.concurrency, 'un push nuevo al PR cancela la corrida vieja');
+    assert.equal(flujo.jobs.auditar.if, undefined);
+    assert.equal(readFileSync(join(repo.raiz, RUTA_CI), 'utf8'), readFileSync(join(carpetaPlantillas(), 'ai-first.yml'), 'utf8'), 'la plantilla tal cual');
+  }));
+
+test('con ramas declaradas, el flujo corre sólo en las puertas y salta el PR entre ramas de promoción', () =>
+  conRepo(async (repo) => {
+    repo.escribir('AI-FIRST.md', aiFirstMd('ramas:\n  promocion: [dev, qa, prod]'));
+    repo.commit('inicio');
+    await iniciar({ raiz: repo.raiz });
+
+    const flujo = leerFlujo(repo);
+    assert.deepEqual(flujo.on.pull_request, { branches: ['qa', 'prod'] }, 'dev no es puerta: entra con merge local');
+    assert.equal(flujo.jobs.auditar.if, `\${{ !contains(fromJSON('["qa", "prod"]'), github.head_ref) }}`);
+  }));
+
+test('las ramas que responde la entrevista también dan las puertas', () =>
+  conRepo(async (repo) => {
+    repo.commit('inicio');
+    await iniciar({ raiz: repo.raiz, entrevistar: async () => ({ ramas: 'dev, prod' }) });
+
+    assert.deepEqual(leerFlujo(repo).on.pull_request, { branches: ['prod'] });
+  }));
+
+test('las ramas que sólo se detectan en origin no filtran: el contrato no las declara', () =>
+  conRepo(async (repo) => {
+    repo.commit('inicio');
+    for (const r of ['dev', 'qa', 'prod']) repo.git('update-ref', `refs/remotes/origin/${r}`, 'HEAD');
+    await iniciar({ raiz: repo.raiz });
+
+    assert.equal(leerFlujo(repo).on.pull_request, null);
+  }));
+
+test('las puertas: una sola rama, Changesets y nombres que no se pueden escribir sin escapar', () => {
+  assert.equal(puertasCi(undefined), undefined);
+  assert.deepEqual(puertasCi(['main']), { destinos: ['main'], saltar: [] }, 'una sola rama: es la puerta, y no hay PR que saltar');
+  const cs = { paquetes: ['@acme/ui'], base: 'main', monorepo: true };
+  assert.deepEqual(puertasCi(['dev', 'qa', 'main'], cs), { destinos: ['qa', 'main'], saltar: ['qa', 'main', 'changeset-release/main'] });
+  assert.equal(puertasCi(['dev', "qa'x"]), undefined, 'sin filtro antes que un YAML roto');
+
+  const plantilla = readFileSync(join(carpetaPlantillas(), 'ai-first.yml'), 'utf8');
+  const unaSola = parseYaml(generarFlujoCi(plantilla, puertasCi(['main']))) as Flujo;
+  assert.deepEqual(unaSola.on.pull_request, { branches: ['main'] });
+  assert.equal(unaSola.jobs.auditar.if, undefined);
+  assert.throws(() => generarFlujoCi('on: push\n', puertasCi(['dev', 'prod'])), /cambió de forma/);
+});
+
+test('un flujo que ya existe no se toca: si corre en todo PR y hay ramas, se sugieren las puertas', () =>
+  conRepo(async (repo) => {
+    repo.escribir('AI-FIRST.md', aiFirstMd('ramas:\n  promocion: [dev, qa, prod]'));
+    repo.escribir(RUTA_CI, 'name: ai-first\non:\n  pull_request:\njobs: {}\n');
+    repo.commit('inicio');
+    const antes = readFileSync(join(repo.raiz, RUTA_CI), 'utf8');
+
+    const { items } = await iniciar({ raiz: repo.raiz });
+
+    assert.equal(readFileSync(join(repo.raiz, RUTA_CI), 'utf8'), antes, 'ni un byte');
+    const sugerencia = items.find((i) => i.ruta === `${RUTA_CI} (puertas)`);
+    assert.equal(sugerencia?.estado, 'sugerido');
+    assert.match(sugerencia?.razon ?? '', /branches: \[qa, prod\]/);
+    assert.match(sugerencia?.razon ?? '', /github\.head_ref/);
+
+    // Si ya filtra, como el de Currulao, no se dice nada.
+    repo.escribir(RUTA_CI, 'on:\n  pull_request:\n    branches: [qa, main]\njobs: {}\n');
+    const segunda = await iniciar({ raiz: repo.raiz });
+    assert.equal(segunda.items.find((i) => i.ruta === `${RUTA_CI} (puertas)`), undefined);
   }));

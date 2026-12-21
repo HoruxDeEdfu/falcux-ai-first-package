@@ -491,6 +491,96 @@ function leerPlantilla(nombre: string): string {
   return readFileSync(join(carpetaPlantillas(), nombre), 'utf8');
 }
 
+/** Lo que el flujo de integración continua filtra, a partir de `ramas.promocion` (CHG-029). */
+export interface PuertasCi {
+  /** Las ramas destino de los PR que se auditan: todas menos la de integración. */
+  destinos: string[];
+  /** Las ramas origen cuyo PR se salta: el commit ya pasó la puerta anterior, o sólo sube versiones. */
+  saltar: string[];
+}
+
+/**
+ * Un nombre que puede ir sin escapar dentro del YAML y de la expresión de
+ * GitHub. Git admite más —comillas, por ejemplo—, pero una rama de promoción
+ * así no se ha visto; con una, el flujo queda sin filtro, que es el de antes.
+ */
+const NOMBRE_SEGURO = /^[\w./-]+$/;
+
+/**
+ * Las puertas del flujo. La rama de integración no es puerta: el trabajo entra
+ * a ella con un merge local (la Fase D del cierre) y lo cubre el hook. El PR de
+ * una rama de promoción a la siguiente tampoco: lleva el commit que ya pasó. Y
+ * con Changesets, el PR de versiones, que sólo sube números.
+ */
+export function puertasCi(promocion: string[] | undefined, changesets?: Changesets): PuertasCi | undefined {
+  if (!promocion || promocion.length === 0) return undefined;
+  const destinos = promocion.length > 1 ? promocion.slice(1) : [...promocion];
+  const saltar = promocion.slice(1);
+  if (changesets) saltar.push(`changeset-release/${changesets.base}`);
+  if (![...destinos, ...saltar].every((r) => NOMBRE_SEGURO.test(r))) return undefined;
+  return { destinos, saltar };
+}
+
+const ON_DE_LA_PLANTILLA = 'on:\n  pull_request:\n';
+const JOB_DE_LA_PLANTILLA = '  auditar:\n    runs-on:';
+
+/**
+ * El flujo de integración continua: la plantilla tal cual, o con las puertas
+ * si el repo declara `ramas`. Se escribe sobre el texto, no se reserializa el
+ * YAML, para no perder los comentarios que explican cada paso.
+ */
+export function generarFlujoCi(plantilla: string, puertas: PuertasCi | undefined): string {
+  if (!puertas) return plantilla;
+  if (!plantilla.includes(ON_DE_LA_PLANTILLA) || !plantilla.includes(JOB_DE_LA_PLANTILLA)) {
+    throw new Error('la plantilla ai-first.yml cambió de forma: generarFlujoCi ya no sabe dónde poner las puertas');
+  }
+  const lista = (rs: string[]) => rs.map((r) => `"${r}"`).join(', ');
+  let flujo = plantilla.replace(
+    ON_DE_LA_PLANTILLA,
+    'on:\n' +
+      '  # Las puertas de `ramas.promocion` en AI-FIRST.md: el PR hacia cada rama que\n' +
+      '  # sigue a la de integración. Lo que entra a ésta lo revisa el hook pre-push.\n' +
+      '  pull_request:\n' +
+      `    branches: [${lista(puertas.destinos)}]\n`,
+  );
+  if (puertas.saltar.length > 0) {
+    flujo = flujo.replace(
+      JOB_DE_LA_PLANTILLA,
+      '  auditar:\n' +
+        '    # El PR que viene de una rama de promoción trae el commit que ya pasó la\n' +
+        '    # puerta anterior: auditarlo otra vez no mide nada nuevo.\n' +
+        `    if: \${{ !contains(fromJSON('[${lista(puertas.saltar)}]'), github.head_ref) }}\n` +
+        '    runs-on:',
+    );
+  }
+  return flujo;
+}
+
+/**
+ * Un `ai-first.yml` que ya existía no se toca (ADR-003). Si su `pull_request`
+ * corre en todo PR y el repo declara `ramas`, se sugiere el filtro. Si ya
+ * filtra, o no se puede leer, no se dice nada: lo leíble y filtrado es de quien
+ * lo escribió.
+ */
+function sugerirPuertas(raiz: string, puertas: PuertasCi | undefined): ItemInstalado | undefined {
+  if (!puertas) return undefined;
+  const flujo = leerDato(raiz, RUTA_CI, 'yaml');
+  if (!esMapa(flujo) || !('on' in flujo)) return undefined;
+  const on = flujo['on'];
+  const pr = esMapa(on) ? on['pull_request'] : undefined;
+  const sinFiltro = (esMapa(on) && 'pull_request' in on && (pr === null || (esMapa(pr) && !('branches' in pr)))) || on === 'pull_request';
+  if (!sinFiltro) return undefined;
+  const saltar =
+    puertas.saltar.length > 0
+      ? `, y al job «if: \${{ !contains(fromJSON('[${puertas.saltar.map((r) => `"${r}"`).join(', ')}]'), github.head_ref) }}»`
+      : '';
+  return {
+    ruta: `${RUTA_CI} (puertas)`,
+    estado: 'sugerido',
+    razon: `corre en todo pull request: añade a pull_request «branches: [${puertas.destinos.join(', ')}]»${saltar}, para que audite sólo en las puertas de ramas.promocion`,
+  };
+}
+
 /**
  * Los nombres de las skills de una carpeta: cada subcarpeta con un SKILL.md.
  * Sigue enlaces, porque en el repo del paquete las instaladas son enlaces.
@@ -1004,7 +1094,17 @@ export async function iniciar(opciones: OpcionesInit): Promise<ResultadoInit> {
       }
     }
   }
-  if (!sinCi) escribirSiFalta(RUTA_CI, leerPlantilla('ai-first.yml'));
+  // Las puertas salen de las ramas que el contrato declara, o de las que la
+  // entrevista acaba de responder. Las que sólo se detectan en `origin` no
+  // cuentan: van comentadas al AI-FIRST.md, y el flujo no filtra por lo que el
+  // contrato no dice (CHG-029).
+  if (!sinCi) {
+    const puertas = puertasCi(previo?.contrato?.ramas?.promocion ?? ramasDeRespuesta(respuestas?.['ramas']), escaneo.changesets);
+    if (!escribirSiFalta(RUTA_CI, generarFlujoCi(leerPlantilla('ai-first.yml'), puertas))) {
+      const sugerencia = sugerirPuertas(raiz, puertas);
+      if (sugerencia) items.push(sugerencia);
+    }
+  }
 
   // 7. El bloque de AGENTS.md, con lo que de verdad quedó instalado.
   const instaladas = existsSync(carpetaSkills)

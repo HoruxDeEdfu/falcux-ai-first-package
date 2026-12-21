@@ -347,7 +347,7 @@ export function preguntasDePuntoDeControl(alcance: AlcanceEntrevista): Pregunta[
       enunciado: '¿Escribo el flujo de integración continua?',
       tipo: 'confirmacion',
       porDefecto: 'si',
-      ayuda: '.github/workflows/ai-first.yml, que corre el detector con --estricto en cada pull request.',
+      ayuda: '.github/workflows/ai-first.yml, que corre el detector con --estricto en los pull request. Si declaras ramas, sólo en los que van a las ramas que siguen a la de integración.',
     });
   }
   return salida;

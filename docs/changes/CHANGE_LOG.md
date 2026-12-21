@@ -792,3 +792,29 @@ sólo del suyo. Siete semanas sin agregar a git, el de este cambio hizo que el
 `pre-push` cobrara P1 a un commit de documentación que no tenía nada que ver.
 Un CHG que se escribe y no se implementa en la misma racha se commitea o se
 descarta, pero no se deja suelto.
+
+## CHG-029 — El flujo de integración continua corre sólo en las puertas de las ramas de promoción
+
+- **Fecha:** 2026-12-21 (abierto y cerrado el mismo día)
+- **Tipo:** ajuste de diseño, flujo completo
+- **Decisión:** ADR-030
+- **Archivos:** `plantillas/ai-first.yml`, `src/init.ts`, `src/entrevista.ts`,
+  `test/init-punto-de-control.test.ts`, `docs/specs/punto-de-control.md`,
+  `CHANGELOG.md`
+
+**Resumen.** Con `ramas.promocion` en el contrato o en la entrevista, `init`
+escribe `ai-first.yml` con `branches` en las ramas que siguen a la de
+integración. Un `if` salta los PR que vienen de una rama de promoción y, con
+Changesets, el PR de versiones. Sin ramas declaradas, la plantilla tal cual.
+Siempre lleva `concurrency` por PR. Un flujo existente que corre en todo PR
+gana un ítem sugerido con el filtro.
+
+**Pruebas.** Seis nuevas en `test/init-punto-de-control.test.ts`: sin ramas,
+ramas del contrato, ramas de la entrevista, ramas sólo de `origin` (no
+filtran), las puertas en unidad (una rama, Changesets, nombres raros, plantilla
+cambiada) y el flujo existente. Suite en 184.
+
+**Lección.** El problema de fondo no estaba en lo que el paquete escribe, sino
+en lo que no enseña. El filtro de la plantilla corrige un job liviano. Los CI
+que corren en todo los escribe el agente sin regla, y eso lo resuelve la skill
+que entra después.

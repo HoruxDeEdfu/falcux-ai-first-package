@@ -10,6 +10,62 @@
 
 ---
 
+## 2026-12-21 (sesión 27) — CHG-029: el flujo de integración continua corre sólo en las puertas
+
+### Resumen
+Charlie preguntó si los CI que corren en todas las ramas vienen de AI-first. La
+causa principal no está en el paquete: ninguna skill ni template enseña a
+diseñar un CI, y el agente usa sus valores por defecto. Lo que sí escribe
+el paquete, `ai-first.yml`, corría en todo PR. Se corrigió por
+`protocolo-cambios` (CHG-029, ADR-030).
+
+### La revisión
+- `plantillas/ai-first.yml` corría con `on: pull_request:` sin filtro: en todo
+  PR, también en `qa` → `prod`.
+- `grep` en `skills/` y `templates/`: nada sobre diseñar un CI, salvo la fila
+  «CI/CD» del template de arquitectura.
+- Currulao ya lo había resuelto a mano. Su `ci.yml` corre sólo en las puertas,
+  con `concurrency` y filtros de rutas. Su `ai-first.yml` se filtró el
+  2026-11-05 (16594a3). Tiene un comentario que dice que `init` lo reescribe:
+  es falso (ADR-003).
+
+### Las decisiones de Charlie
+- La regla general de diseño de CI va en **una skill nueva**. Es un feature y
+  entra aparte, por `protocolo-features`.
+- El flujo **no** corre en los PR hacia la rama de integración: el trabajo
+  entra ahí con un merge local, y lo cubre el hook.
+
+### Implementación
+- `plantillas/ai-first.yml`: `concurrency` por PR y una nota sobre las puertas.
+- `src/init.ts`: `puertasCi` y `generarFlujoCi` escriben `branches` y el `if`
+  que salta los PR desde ramas de promoción, y con Changesets el PR de
+  versiones. Las ramas salen del contrato o de la entrevista, no de lo
+  detectado en `origin`. Un flujo existente sin filtro gana un ítem sugerido.
+- `src/entrevista.ts`: la ayuda de la pregunta `ci`.
+- `test/init-punto-de-control.test.ts`: seis pruebas nuevas.
+- Spec del punto de control: criterios 11 y 12 y su nota. ADR-030. CHANGELOG,
+  bajo «Sin publicar».
+
+### Validación
+- typecheck → PASS (`tsc` dentro de `pnpm test`)
+- lint      → no aplica
+- tests     → PASS, 184 / 184 por exit code
+- `audit:self` → 0 / 100
+- Versión: sin bump todavía. Cambio de comportamiento compatible en lo que
+  escribe `init`: PATCH o MINOR cuando Charlie decida publicar.
+
+### Pendiente para la siguiente sesión
+- [ ] La skill de diseño de CI, por `protocolo-features`. Debe llevar el
+      criterio de Currulao: comprobaciones sólo en las puertas, nada en cada
+      push ni en la rama de integración, despliegue sólo con el push a la rama
+      que despliega, `concurrency`, `paths` y `workflow_dispatch`. Pasa de 12
+      a 13 skills: requiere ADR, la entrevista y el aviso al sitio.
+- [ ] Al publicar: avisar al sitio del cambio en el flujo, que documenta el
+      punto de control.
+- [ ] Charlie: el tag `v0.9.1` (sesión 26) sigue pendiente.
+
+---
+
 ## 2026-12-21 (sesión 26) — La `0.9.0` en npm, el aviso al sitio y el plural de la sincronía
 
 ### Resumen
@@ -45,7 +101,8 @@ sesión del sitio encontró un error de concordancia en el reporte.
 - Versión: `0.9.0` → `0.9.1` (PATCH), por pedido de Charlie
 
 ### Pendiente para la siguiente sesión
-- [ ] Charlie: `git tag v0.9.0 7783907 && git push origin v0.9.0`.
+- [x] Charlie: `git tag v0.9.0 7783907 && git push origin v0.9.0`. Hecho el
+      mismo día; su Release existe.
 - [ ] Charlie: `git tag v0.9.1 && git push origin v0.9.1` sobre el commit de
       la `0.9.1`, que salió el mismo día con el arreglo del plural (PATCH).
 

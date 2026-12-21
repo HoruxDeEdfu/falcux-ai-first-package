@@ -3,10 +3,19 @@
 # Lo escribe `ai-first init`. A diferencia del hook local, éste corre **con
 # `--estricto`**: acá el corte por P1 y P2 sí se quiere, porque hay un humano
 # revisando y el costo de parar es un rebote, no una interrupción.
+#
+# Si AI-FIRST.md declara `ramas`, init lo escribe con las puertas: corre sólo en
+# los PR hacia las ramas que siguen a la de integración, y no en el PR entre dos
+# ramas de promoción, que trae el commit que ya pasó la puerta anterior.
 name: ai-first
 
 on:
   pull_request:
+
+# Un push nuevo al PR deja vieja la corrida anterior: se cancela.
+concurrency:
+  group: ai-first-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   auditar:
